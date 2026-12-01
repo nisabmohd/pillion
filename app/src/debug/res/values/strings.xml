@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build only: Phase 0 console bench. -->
+<resources>
+    <string name="debug_label">Pillion debug</string>
+    <string name="debug_title">Console bench</string>
+    <string name="debug_scan">Scan</string>
+    <string name="debug_stop_scan">Stop scan</string>
+    <string name="debug_all_devices">All devices</string>
+    <string name="debug_disconnect">Disconnect</string>
+    <string name="debug_no_name">(no name)</string>
+    <string name="debug_repeat_nav">Resend nav every 800 ms</string>
+    <string name="debug_right_350">Right 350 m</string>
+    <string name="debug_right_80">Right 80 m</string>
+    <string name="debug_roundabout">Roundabout exit 2</string>
+    <string name="debug_uturn">U-turn</string>
+    <string name="debug_rerouting">Rerouting</string>
+    <string name="debug_arrived">Arrived</string>
+    <string name="debug_cancelled">Cancelled</string>
+    <string name="debug_stop_nav">Stop nav</string>
+    <string name="debug_call">Fake call</string>
+    <string name="debug_call_stop">Stop call</string>
+    <string name="debug_missed">2 missed calls</string>
+    <string name="debug_sms">3 SMS</string>
+    <string name="debug_battery">Battery 45%</string>
+    <string name="debug_fake_bike">Fake bike (UI check)</string>
+    <string name="debug_fake_ride">Fake ride (bubble check)</string>
+    <string name="debug_fake_arrive">Fake arrive</string>
+</resources>

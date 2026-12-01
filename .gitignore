@@ -1,0 +1,28 @@
+# Android
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+# Signing key + passwords: never in git. Back up keystore/ somewhere safe (losing it = no updates).
+/keystore/
+keystore.properties
+*.jks
+*.keystore
+.DS_Store
+
+# Never commit Hero material or personal logs
+hero-re/
+*.apk
+!app/release/*.apk
+btsnoop*.log
+*.btsnoop
+*.cfa
+bugreport*.zip
+ride-logs/
+
+# Private working notes are excluded locally in .git/info/exclude.

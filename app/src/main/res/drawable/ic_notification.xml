@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the Pillion mark (design/logo). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="300" android:viewportHeight="300">
+    <group android:translateX="-123" android:translateY="-132">
+        <path android:strokeColor="@android:color/white" android:strokeWidth="30" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M156,396 V318 A150,150 0 0 1 306,168 H392" />
+        <path android:strokeColor="@android:color/white" android:strokeWidth="30" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M248,396 V318 A58,58 0 0 1 306,260 H392" />
+    </group>
+</vector>
