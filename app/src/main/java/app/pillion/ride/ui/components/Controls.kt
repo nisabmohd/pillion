@@ -31,8 +31,10 @@ import app.pillion.ride.ui.theme.Motion
 import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
 import app.pillion.ride.ui.theme.Shapes
+import app.pillion.ride.ui.theme.Tints
 
-enum class ButtonStyle { Primary, Tonal, Off }
+/** Danger = filled red (Forget); DangerTonal = red text on a 16% red tint (Remove, Clear). */
+enum class ButtonStyle { Primary, Tonal, Off, Danger, DangerTonal }
 enum class ButtonSize(val height: Dp, val padding: Dp) {
     Large(Dimens.Button, Dimens.ButtonPadding),
     Sheet(Dimens.ButtonSheet, Dimens.ButtonPadding),
@@ -53,11 +55,15 @@ fun PillionButton(
     val bg = when (style) {
         ButtonStyle.Primary -> PillionColors.OnSurface
         ButtonStyle.Tonal, ButtonStyle.Off -> if (LocalInSheet.current) PillionColors.Surface3 else PillionColors.Surface2
+        ButtonStyle.Danger -> PillionColors.Error
+        ButtonStyle.DangerTonal -> PillionColors.Error.copy(alpha = Tints.Fill)
     }
     val fg = when (style) {
         ButtonStyle.Primary -> PillionColors.OnPrimary
         ButtonStyle.Tonal -> PillionColors.OnSurface
         ButtonStyle.Off -> PillionColors.Muted
+        ButtonStyle.Danger -> PillionColors.OnSurface
+        ButtonStyle.DangerTonal -> PillionColors.Error
     }
     val text = if (size == ButtonSize.Small) PillionType.buttonSmall else PillionType.button
     Row(
@@ -83,9 +89,10 @@ fun ButtonPair(
     @DrawableRes leftIcon: Int? = null,
     @DrawableRes rightIcon: Int? = null,
     rightStyle: ButtonStyle = ButtonStyle.Primary,
+    leftStyle: ButtonStyle = ButtonStyle.Tonal,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap)) {
-        PillionButton(left, onLeft, Modifier.weight(1f), ButtonStyle.Tonal, size, leftIcon)
+        PillionButton(left, onLeft, Modifier.weight(1f), leftStyle, size, leftIcon)
         PillionButton(right, onRight, Modifier.weight(1f), rightStyle, size, rightIcon)
     }
 }
@@ -139,3 +146,25 @@ fun PillionSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, enabled: Boo
         }
     }
 }
+
+/** Centred muted text action with a small icon ("Send it again"). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TextLink(label: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.heightIn(min = Dimens.IconButton).clip(Shapes.Pill)
+                .combinedClickable(role = Role.Button, onClick = onClick).padding(horizontal = Dimens.BlockGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+        ) {
+            PIcon(icon, Dimens.ChipIcon, PillionColors.Muted)
+            Text(label, style = PillionType.bodySmall, color = PillionColors.Muted)
+        }
+    }
+}
+
+/** SkipPill: 40 tonal pill on the right of the top bar ("Skip for now", 04–06). */
+@Composable
+fun SkipPill(label: String, onClick: () -> Unit) =
+    PillionButton(label, onClick, style = ButtonStyle.Tonal, size = ButtonSize.Small)

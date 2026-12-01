@@ -1,10 +1,12 @@
 package app.pillion.ride.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.pillion.console.protocol.Flavor
@@ -15,6 +17,8 @@ import app.pillion.ride.data.Units
 import app.pillion.ride.system.Links
 import app.pillion.ride.ui.components.ButtonPair
 import app.pillion.ride.ui.components.ButtonSize
+import app.pillion.ride.ui.components.ButtonStyle
+import app.pillion.ride.ui.components.PillionButton
 import app.pillion.ride.ui.components.Chip
 import app.pillion.ride.ui.components.ChipRow
 import app.pillion.ride.ui.components.FieldPill
@@ -38,36 +42,69 @@ fun BikeSheet(
     onConsoleType: () -> Unit,
     onSwitch: () -> Unit,
     onForget: () -> Unit,
+    connected: Boolean = true,
 ) {
-    PillionSheet(onDismiss) {
-        SheetHeader(name, status)
+    // docs/STATES.md: offline = no test turn, Reconnect is the primary action. Forget / Switch always work.
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(name, status) },
+        footer = if (connected) null else ({
+            PillionButton(stringResource(R.string.reconnect), onReconnect, Modifier.fillMaxWidth(), size = ButtonSize.Sheet, icon = R.drawable.ic_refresh)
+        }),
+    ) {
         RowGroup(
-            RowSpec(stringResource(R.string.send_test_turn), lead = TileContent.Icon(R.drawable.ic_send), onClick = onTestTurn),
-            RowSpec(stringResource(R.string.reconnect), lead = TileContent.Icon(R.drawable.ic_refresh), onClick = onReconnect),
-            RowSpec(
-                stringResource(R.string.console_type), stringResource(if (flavor.isRich) R.string.console_rich else R.string.console_simple),
-                TileContent.Icon(R.drawable.ic_widget), trailing = Trailing.Chevron, onClick = onConsoleType,
+            listOfNotNull(
+                RowSpec(stringResource(R.string.send_test_turn), lead = TileContent.Icon(R.drawable.ic_send), onClick = onTestTurn, enabled = connected),
+                RowSpec(
+                    stringResource(R.string.console_type), stringResource(flavor.labelRes),
+                    TileContent.Icon(R.drawable.ic_widget), trailing = Trailing.Chevron, onClick = onConsoleType,
+                ),
+                if (connected) RowSpec(stringResource(R.string.reconnect), lead = TileContent.Icon(R.drawable.ic_refresh), onClick = onReconnect) else null,
+                RowSpec(stringResource(R.string.switch_bike), lead = TileContent.Icon(R.drawable.ic_switch), onClick = onSwitch),
             ),
-            RowSpec(stringResource(R.string.switch_bike), lead = TileContent.Icon(R.drawable.ic_switch), onClick = onSwitch),
         )
-        RowGroup(RowSpec(stringResource(R.string.forget_bike), lead = TileContent.Icon(R.drawable.ic_trash), onClick = onForget))
+        RowGroup(RowSpec(stringResource(R.string.forget_bike), lead = TileContent.Icon(R.drawable.ic_trash), onClick = onForget, danger = true))
     }
 }
 
-/** Console type: simple (short frames) or rich (road name, call screen, music). */
+/** Console type names riders see (docs/CONSOLE-TYPE.md). Hero's names never show. */
+val Flavor.labelRes: Int
+    get() = when (this) {
+        Flavor.MUSIC -> R.string.console_full
+        Flavor.COMMON_FEATURES -> R.string.console_calls
+        Flavor.NAVIGATION -> R.string.console_turns
+    }
+
+val Flavor.lineRes: Int
+    get() = when (this) {
+        Flavor.MUSIC -> R.string.console_full_line
+        Flavor.COMMON_FEATURES -> R.string.console_calls_line
+        Flavor.NAVIGATION -> R.string.console_turns_line
+    }
+
+/** The order the console test tries them in: Full → Turns + calls → Turns only. */
+val ConsoleTestOrder = listOf(Flavor.MUSIC, Flavor.COMMON_FEATURES, Flavor.NAVIGATION)
+
+/** 36 Console type: three radio rows, Run test (→ 07) and Done. */
 @Composable
-fun ConsoleTypeSheet(current: Flavor, onDismiss: () -> Unit, onPick: (Flavor) -> Unit) {
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.console_type), stringResource(R.string.console_type_line))
+fun ConsoleTypeSheet(current: Flavor, onDismiss: () -> Unit, onPick: (Flavor) -> Unit, onRunTest: () -> Unit, canTest: Boolean = true) {
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.console_type), stringResource(R.string.console_type_line)) },
+        footer = {
+            ButtonPair(
+                stringResource(R.string.run_test), { if (canTest) onRunTest() }, stringResource(R.string.done), onDismiss, ButtonSize.Sheet,
+                leftIcon = R.drawable.ic_send, leftStyle = if (canTest) ButtonStyle.Tonal else ButtonStyle.Off,
+            )
+        },
+    ) {
         RowGroup(
-            RowSpec(
-                stringResource(R.string.console_simple), stringResource(R.string.console_simple_line),
-                trailing = if (!current.isRich) Trailing.Check else Trailing.None, onClick = { onPick(Flavor.NAVIGATION) },
-            ),
-            RowSpec(
-                stringResource(R.string.console_rich), stringResource(R.string.console_rich_line),
-                trailing = if (current.isRich) Trailing.Check else Trailing.None, onClick = { onPick(Flavor.MUSIC) },
-            ),
+            ConsoleTestOrder.map { f ->
+                RowSpec(
+                    stringResource(f.labelRes), stringResource(f.lineRes),
+                    trailing = Trailing.Radio(current == f), onClick = { onPick(f) },
+                )
+            },
         )
     }
 }
@@ -75,36 +112,71 @@ fun ConsoleTypeSheet(current: Flavor, onDismiss: () -> Unit, onPick: (Flavor) ->
 /** 31 Forget bike. */
 @Composable
 fun ForgetSheet(name: String, onDismiss: () -> Unit, onForget: () -> Unit) {
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.forget_title, name), stringResource(R.string.forget_line))
-        ButtonPair(stringResource(R.string.cancel), onDismiss, stringResource(R.string.forget), onForget, ButtonSize.Sheet)
-    }
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.forget_title, name), stringResource(R.string.forget_line)) },
+        footer = {
+            ButtonPair(
+                stringResource(R.string.cancel), onDismiss, stringResource(R.string.forget), onForget, ButtonSize.Sheet,
+                rightIcon = R.drawable.ic_trash, rightStyle = ButtonStyle.Danger,
+            )
+        },
+    )
 }
 
-/** 32 Save a place. Saving an empty field removes the place being edited. */
+/** 32 Save a place, or 37 Edit <place> when [initial] is set (long-press a chip on Home). */
 @Composable
-fun SavePlaceSheet(initial: Place?, kind: PlaceKind, onDismiss: () -> Unit, onSave: (Place) -> Unit) {
+fun SavePlaceSheet(initial: Place?, kind: PlaceKind, onDismiss: () -> Unit, onSave: (Place) -> Unit, onRemove: () -> Unit) {
     var selected by remember { mutableStateOf(initial?.kind ?: kind) }
     var query by remember { mutableStateOf(initial?.query.orEmpty()) }
-    val save = { onSave(Place(selected, query.trim())) }
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.save_place), stringResource(R.string.save_place_line))
+    val canSave = query.isNotBlank()
+    val save = { if (canSave) onSave(Place(selected, query.trim())) }
+    val saveStyle = if (canSave) ButtonStyle.Primary else ButtonStyle.Off
+    PillionSheet(
+        onDismiss,
+        header = {
+            if (initial == null) {
+                SheetHeader(stringResource(R.string.save_place), stringResource(R.string.save_place_line))
+            } else {
+                SheetHeader(stringResource(R.string.edit_place, placeName(initial)), stringResource(R.string.edit_place_line))
+            }
+        },
+        footer = {
+            if (initial == null) {
+                ButtonPair(stringResource(R.string.cancel), onDismiss, stringResource(R.string.save), save, ButtonSize.Sheet, rightStyle = saveStyle)
+            } else {
+                ButtonPair(
+                    stringResource(R.string.remove), onRemove, stringResource(R.string.save), save, ButtonSize.Sheet,
+                    leftIcon = R.drawable.ic_trash, rightStyle = saveStyle, leftStyle = ButtonStyle.DangerTonal,
+                )
+            }
+        },
+    ) {
         ChipRow {
             Chip(stringResource(R.string.home), R.drawable.ic_home, selected == PlaceKind.HOME) { selected = PlaceKind.HOME }
             Chip(stringResource(R.string.work), R.drawable.ic_work, selected == PlaceKind.WORK) { selected = PlaceKind.WORK }
             Chip(stringResource(R.string.other), R.drawable.ic_map_point, selected == PlaceKind.OTHER) { selected = PlaceKind.OTHER }
         }
-        FieldPill(query, { query = it }, stringResource(R.string.place_hint), R.drawable.ic_map_point, onDone = save)
-        ButtonPair(stringResource(R.string.cancel), onDismiss, stringResource(if (query.isBlank() && initial != null) R.string.remove else R.string.save), save, ButtonSize.Sheet)
+        FieldPill(query, { query = it }, stringResource(R.string.place_hint), R.drawable.ic_map_point, stringResource(R.string.clear), onDone = save)
     }
+}
+
+@Composable
+private fun placeName(place: Place): String = when (place.kind) {
+    PlaceKind.HOME -> stringResource(R.string.home)
+    PlaceKind.WORK -> stringResource(R.string.work)
+    PlaceKind.OTHER -> place.title
 }
 
 /** 33 How's it riding? Opens the mail app. */
 @Composable
 fun FeedbackSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.feedback_title), stringResource(R.string.feedback_line))
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.feedback_title), stringResource(R.string.feedback_line)) },
+        footer = { FootNote(stringResource(R.string.feedback_note)) },
+    ) {
         RowGroup(
             RowSpec(
                 stringResource(R.string.feedback_works), stringResource(R.string.feedback_works_line), TileContent.Icon(R.drawable.ic_like),
@@ -115,25 +187,31 @@ fun FeedbackSheet(onDismiss: () -> Unit) {
                 trailing = Trailing.Chevron, onClick = { Links.mail(context, context.getString(R.string.mail_bug)); onDismiss() },
             ),
         )
-        FootNote(stringResource(R.string.feedback_note, Links.EMAIL))
     }
 }
 
 /** 34 Google Maps not found. */
 @Composable
 fun MapsMissingSheet(onDismiss: () -> Unit, onGet: () -> Unit) {
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.maps_missing), stringResource(R.string.maps_missing_line), R.drawable.ic_map)
-        ButtonPair(stringResource(R.string.later), onDismiss, stringResource(R.string.get_maps), onGet, ButtonSize.Sheet)
-    }
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.maps_missing), stringResource(R.string.maps_missing_line), R.drawable.ic_map) },
+        footer = { ButtonPair(stringResource(R.string.later), onDismiss, stringResource(R.string.get_maps), onGet, ButtonSize.Sheet) },
+    )
 }
 
 /** 35 Enjoying Pillion? [weekly] = the automatic prompt (snooze rules apply). */
 @Composable
 fun SupportSheet(weekly: Boolean, onDismiss: () -> Unit, onNotNow: () -> Unit, onSupport: () -> Unit, onNever: () -> Unit) {
     val context = LocalContext.current
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.support_title), stringResource(R.string.support_line), R.drawable.ic_hand_heart)
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.support_title), stringResource(R.string.support_line), R.drawable.ic_hand_heart) },
+        footer = {
+            ButtonPair(stringResource(R.string.not_now), onNotNow, stringResource(R.string.support), onSupport, ButtonSize.Sheet)
+            if (weekly) FootNote(stringResource(R.string.support_never), center = true, onClick = onNever)
+        },
+    ) {
         RowGroup(
             RowSpec(
                 stringResource(R.string.coffee), stringResource(R.string.coffee_line), TileContent.Icon(R.drawable.ic_cup),
@@ -148,19 +226,38 @@ fun SupportSheet(weekly: Boolean, onDismiss: () -> Unit, onNotNow: () -> Unit, o
                 trailing = Trailing.Chevron, onClick = { Links.open(context, Links.GITHUB) },
             ),
         )
-        ButtonPair(stringResource(R.string.not_now), onNotNow, stringResource(R.string.support), onSupport, ButtonSize.Sheet)
-        if (weekly) FootNote(stringResource(R.string.support_never), center = true, onClick = onNever)
     }
 }
 
-/** Distance units for the app's own text (the console always gets metres / km). */
+/** 38 Distance units: only Pillion's own text; the console always gets m / km. */
 @Composable
 fun UnitsSheet(current: Units, onDismiss: () -> Unit, onPick: (Units) -> Unit) {
-    PillionSheet(onDismiss) {
-        SheetHeader(stringResource(R.string.distance_units), stringResource(R.string.units_line))
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.distance_units), stringResource(R.string.units_line)) },
+        footer = { PillionButton(stringResource(R.string.done), onDismiss, Modifier.fillMaxWidth(), size = ButtonSize.Sheet) },
+    ) {
         RowGroup(
-            RowSpec(stringResource(R.string.kilometres), trailing = if (current == Units.KM) Trailing.Check else Trailing.None, onClick = { onPick(Units.KM) }),
-            RowSpec(stringResource(R.string.miles), trailing = if (current == Units.MI) Trailing.Check else Trailing.None, onClick = { onPick(Units.MI) }),
+            RowSpec(
+                stringResource(R.string.kilometres), stringResource(R.string.kilometres_line),
+                trailing = Trailing.Radio(current == Units.KM), onClick = { onPick(Units.KM) },
+            ),
+            RowSpec(
+                stringResource(R.string.miles), stringResource(R.string.miles_line),
+                trailing = Trailing.Radio(current == Units.MI), onClick = { onPick(Units.MI) },
+            ),
         )
+    }
+}
+
+/** A licence's full text (About › Licences). */
+@Composable
+fun LicenceSheet(title: String, @androidx.annotation.RawRes vararg texts: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val body = remember(texts) {
+        texts.joinToString("\n\n") { id -> context.resources.openRawResource(id).bufferedReader().use { it.readText() } }
+    }
+    PillionSheet(onDismiss, header = { SheetHeader(title) }) {
+        FootNote(body)
     }
 }

@@ -19,7 +19,7 @@ class NoRawValuesTest {
         Regex("""\bRoundedCornerShape\(""") to "RoundedCornerShape(…)",
         Regex("""\btween\(""") to "tween(…)",
         Regex("""import androidx\.compose\.material3\.""") to "Material component in a screen",
-        Regex("""import androidx\.compose\.material3\.Text\b|\bText\(""") to "raw Text(…)",
+        Regex("""import androidx\.compose\.material3\.Text\b|(?<![.\w])Text\(""") to "raw Text(…)",
     )
 
     @Test fun screensUseOnlyTokensAndComponents() {

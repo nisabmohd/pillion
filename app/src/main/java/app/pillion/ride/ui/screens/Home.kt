@@ -1,5 +1,6 @@
 package app.pillion.ride.ui.screens
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +31,9 @@ import app.pillion.ride.ui.components.BlockGap
 import app.pillion.ride.ui.components.CenterNote
 import app.pillion.ride.ui.components.Chip
 import app.pillion.ride.ui.components.ChipRow
-import app.pillion.ride.ui.components.EmptyState
+import app.pillion.ride.ui.components.RoadEmpty
+import app.pillion.ride.ui.components.DisabledArea
+import app.pillion.ride.ui.components.Tone
 import app.pillion.ride.ui.components.PillionScreen
 import app.pillion.ride.ui.components.PillionTopBar
 import app.pillion.ride.ui.components.RowGroup
@@ -55,7 +58,7 @@ sealed interface OpenSheet {
 
 /** 10–14 Home: bike card (or a problem banner), Where to?, places, recent. */
 @Composable
-fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
+fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit, onConsoleTest: () -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val settings by c.settings.state.collectAsStateWithLifecycle()
@@ -91,6 +94,16 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
     val bike = settings.bike
     val bikeName = bike?.name ?: stringResource(R.string.no_bike)
 
+    // docs/STATES.md: what's needed before riding. Anything that needs the bike is disabled, not hidden.
+    val needs: String? = when {
+        bike == null -> stringResource(R.string.needs_pair)
+        connection == Ride.Connection.BluetoothOff -> stringResource(R.string.needs_bluetooth)
+        !access -> stringResource(R.string.needs_access)
+        connection != Ride.Connection.Connected -> stringResource(R.string.needs_connect)
+        else -> null
+    }
+    val disabled = needs != null
+
     PillionScreen(
         topBar = {
             PillionTopBar(
@@ -98,7 +111,7 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
                 actionDescription = stringResource(R.string.settings), onAction = onSettings,
             )
         },
-        bottom = if (settings.recent.isEmpty()) null else ({ CenterNote(stringResource(R.string.or_start_in_maps)) }),
+        bottom = if (disabled) null else ({ CenterNote(stringResource(R.string.or_start_in_maps)) }),
     ) {
         BlockGap()
         if (connection == Ride.Connection.BluetoothOff) {
@@ -107,36 +120,35 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
                 stringResource(R.string.turn_on),
             ) { SystemPages.enableBluetooth(context) }
         } else {
-            val live = connection == Ride.Connection.Connected
+            val connected = connection == Ride.Connection.Connected
+            val riding = connected && phase is Ride.Phase.Live && nav != null
             val turn = nav
-            BikeCard(
-                status = stringResource(
-                    when {
-                        bike == null -> R.string.status_no_bike
-                        live && phase is Ride.Phase.Live -> R.string.status_live
-                        live -> R.string.status_connected
-                        connection == Ride.Connection.Connecting -> R.string.status_connecting
-                        else -> R.string.status_not_connected
-                    },
-                ),
-                live = live,
-                name = bikeName,
-                line = when {
-                    bike == null -> stringResource(R.string.no_bike_line)
-                    live && turn != null && phase is Ride.Phase.Live -> RideText.turn(context, turn, settings.units)
-                    live -> stringResource(R.string.console_ready)
-                    connection == Ride.Connection.Connecting -> stringResource(R.string.connecting_line)
-                    else -> stringResource(R.string.offline_line)
-                },
-                onClick = { if (bike == null) onPair() else sheet = OpenSheet.Bike },
-                action = when {
-                    bike == null -> stringResource(R.string.pair_bike)
-                    connection == Ride.Connection.Offline -> stringResource(R.string.reconnect)
-                    else -> null
-                },
-                actionIcon = if (bike == null) null else R.drawable.ic_refresh,
-                onAction = { if (bike == null) onPair() else c.ride.reconnect() },
-            )
+            when {
+                bike == null -> BikeCard(
+                    name = stringResource(R.string.no_bike_yet), status = stringResource(R.string.status_no_bike), live = false,
+                    line = stringResource(R.string.no_bike_line), onClick = null,
+                    action = stringResource(R.string.pair_bike), actionIcon = R.drawable.ic_bluetooth, onAction = onPair,
+                )
+                riding && turn != null -> BikeCard(
+                    name = bikeName, status = stringResource(R.string.status_live), live = true,
+                    line = RideText.turnShort(context, turn, settings.units),
+                    lineIcon = R.drawable.ic_forward, mirrorLineIcon = RideText.isLeft(turn),
+                    onClick = { sheet = OpenSheet.Bike },
+                )
+                connected -> BikeCard(
+                    name = bikeName, status = stringResource(R.string.status_connected), live = true,
+                    line = stringResource(R.string.console_ready), onClick = { sheet = OpenSheet.Bike },
+                )
+                connection == Ride.Connection.Connecting -> BikeCard(
+                    name = bikeName, status = stringResource(R.string.status_connecting), live = false, tone = Tone.Warn,
+                    line = stringResource(R.string.connecting_line), onClick = { sheet = OpenSheet.Bike },
+                )
+                else -> BikeCard(
+                    name = bikeName, status = stringResource(R.string.status_offline), live = false, tone = Tone.Warn,
+                    line = stringResource(R.string.offline_line), onClick = { sheet = OpenSheet.Bike },
+                    action = stringResource(R.string.reconnect), actionIcon = R.drawable.ic_refresh, onAction = { c.ride.reconnect() },
+                )
+            }
         }
         if (!access) {
             BlockGap()
@@ -146,7 +158,7 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
             ) { SystemPages.notificationAccess(context) }
         }
         BlockGap()
-        SearchPill {
+        val whereTo: () -> Unit = {
             if (!Maps.installed(context)) {
                 sheet = OpenSheet.MapsMissing
             } else {
@@ -154,8 +166,9 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
                 Maps.openSearch(context)
             }
         }
+        SearchPill(whereTo, needs)
         BlockGap()
-        ChipRow {
+        DisabledArea(disabled) { ChipRow {
             val home = settings.home
             val work = settings.work
             Chip(
@@ -172,26 +185,33 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit) {
             if (home != null && work != null || settings.others.isNotEmpty()) {
                 Chip(stringResource(R.string.add), R.drawable.ic_add) { sheet = OpenSheet.SavePlace(null, PlaceKind.OTHER) }
             }
-        }
-        SectionHeader(stringResource(R.string.recent))
-        if (settings.recent.isEmpty()) {
-            EmptyState(stringResource(R.string.no_rides), stringResource(R.string.no_rides_line))
-        } else {
-            RowGroup(
-                settings.recent.map { p ->
-                    RowSpec(p.title, p.line, TileContent.Icon(R.drawable.ic_history), trailing = Trailing.Chevron, key = p.query, onClick = { go(p) })
-                },
-            )
+        } }
+        when {
+            bike == null -> Unit // 15: no Recent without a bike
+            settings.recent.isEmpty() -> if (!disabled) {
+                // 11 First run: no section header, the road illustration and one way in.
+                RoadEmpty(stringResource(R.string.first_ride), stringResource(R.string.first_ride_line), stringResource(R.string.start_ride), R.drawable.ic_map, whereTo)
+            }
+            else -> DisabledArea(disabled) {
+                Column {
+                    SectionHeader(stringResource(R.string.recent))
+                    RowGroup(
+                        settings.recent.map { p ->
+                            RowSpec(p.title, p.line, TileContent.Icon(R.drawable.ic_history), trailing = Trailing.Chevron, key = p.query, onClick = { go(p) })
+                        },
+                    )
+                }
+            }
         }
         BlockGap()
     }
 
-    Sheets(sheet, { sheet = it }, onPair)
+    Sheets(sheet, { sheet = it }, onPair, onConsoleTest)
 }
 
 /** The sheets Home and Settings share. */
 @Composable
-fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit) {
+fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit, onConsoleTest: () -> Unit = {}) {
     val context = LocalContext.current
     val c = context.container
     val settings by c.settings.state.collectAsStateWithLifecycle()
@@ -211,21 +231,29 @@ fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit) {
             onConsoleType = { set(OpenSheet.ConsoleType) },
             onSwitch = { close(); onPair() },
             onForget = { set(OpenSheet.Forget) },
+            connected = connection == Ride.Connection.Connected,
         )
-        OpenSheet.ConsoleType -> ConsoleTypeSheet(settings.flavor, close) { f: Flavor ->
-            scope.launch { c.settings.setFlavor(f) }
-            close()
-        }
+        OpenSheet.ConsoleType -> ConsoleTypeSheet(
+            settings.flavor, close,
+            onPick = { f: Flavor -> scope.launch { c.settings.setFlavor(f) } },
+            onRunTest = { close(); onConsoleTest() },
+            canTest = connection == Ride.Connection.Connected,
+        )
         OpenSheet.Forget -> ForgetSheet(bikeName, close) {
             scope.launch { c.settings.setBike(null) }
             close()
         }
-        is OpenSheet.SavePlace -> SavePlaceSheet(sheet.place, sheet.kind, close) { place ->
-            scope.launch {
-                if (place.query.isBlank()) sheet.place?.let { c.settings.removePlace(it) } else c.settings.savePlace(place, sheet.place)
-            }
-            close()
-        }
+        is OpenSheet.SavePlace -> SavePlaceSheet(
+            sheet.place, sheet.kind, close,
+            onSave = { place ->
+                scope.launch { c.settings.savePlace(place, sheet.place) }
+                close()
+            },
+            onRemove = {
+                sheet.place?.let { p -> scope.launch { c.settings.removePlace(p) } }
+                close()
+            },
+        )
         OpenSheet.Feedback -> FeedbackSheet(close)
         OpenSheet.MapsMissing -> MapsMissingSheet(close) { Maps.storePage(context); close() }
         is OpenSheet.Support -> SupportSheet(
@@ -248,10 +276,7 @@ fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit) {
                 close()
             },
         )
-        OpenSheet.Units -> UnitsSheet(settings.units, close) { u ->
-            scope.launch { c.settings.setUnits(u) }
-            close()
-        }
+        OpenSheet.Units -> UnitsSheet(settings.units, close) { u -> scope.launch { c.settings.setUnits(u) } }
     }
 }
 

@@ -1,6 +1,6 @@
 """Converts Solar icons (480 Design, CC BY 4.0) into Pillion's vector drawables (ported from Burrow).
 
-One style everywhere: Bold Duotone (docs/DESIGN.md). Chevrons are Linear alt-arrow-*. Viewport 24,
+One style everywhere: Linear (outline), chevrons included (docs/DESIGN.md). Never filled or duotone. Viewport 24,
 white paint (tint it in Compose). Output: app/src/main/res/drawable/ic_<meaning>.xml
 
 usage: curl -o icons.json https://cdn.jsdelivr.net/npm/@iconify-json/solar@1.2.2/icons.json
@@ -12,13 +12,13 @@ import json, os, sys
 import xml.etree.ElementTree as ET
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "src", "main", "res", "drawable")
-D = "bold-duotone"
+D = "linear"
 ICONS = {
-    "settings": f"settings-{D}", "bluetooth": f"bluetooth-wave-{D}", "bell": f"bell-bing-{D}", "map": f"map-{D}",
+    "settings": f"settings-{D}", "bluetooth": f"bluetooth-wave-{D}", "bell": f"bell-{D}", "map": f"map-{D}",
     "map_point": f"map-point-{D}", "home": f"home-2-{D}", "work": f"case-round-{D}", "history": f"history-{D}",
     "add": f"add-circle-{D}", "search": f"magnifer-{D}", "phone": f"phone-calling-rounded-{D}",
     "sms": f"chat-round-dots-{D}", "bolt": f"bolt-{D}", "play": f"play-{D}", "widget": f"widget-2-{D}",
-    "danger": f"danger-triangle-{D}", "refresh": f"refresh-{D}", "send": f"plain-2-{D}",
+    "danger": f"danger-triangle-{D}", "refresh": f"refresh-{D}", "send": f"plain-{D}",
     "switch": f"transfer-horizontal-{D}", "trash": f"trash-bin-trash-{D}", "stop": f"stop-circle-{D}",
     "forward": f"forward-{D}", "flag": f"flag-{D}", "gps": f"gps-{D}", "letter": f"letter-{D}", "like": f"like-{D}",
     "bug": f"bug-{D}", "hand_heart": f"hand-heart-{D}", "cup": f"cup-hot-{D}", "heart": f"heart-{D}",

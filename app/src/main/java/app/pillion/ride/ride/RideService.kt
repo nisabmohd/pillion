@@ -119,16 +119,19 @@ class RideService : Service() {
                 .addAction(0, getString(R.string.reconnect), action(ACTION_RECONNECT))
                 .addAction(0, getString(R.string.stop), action(ACTION_STOP_RIDE))
             phase is Ride.Phase.Live -> b
-                .setContentTitle(getString(R.string.live_on, bike))
-                .setContentText(nav?.let { RideText.turn(this, it, units) } ?: getString(R.string.notif_waiting_turn))
+                .setContentTitle(nav?.let { RideText.turnShort(this, it, units) } ?: getString(R.string.live_on, bike))
+                .setContentText(nav?.let { RideText.roadAndEta(this, it) } ?: getString(R.string.notif_waiting_turn))
                 .setLargeIcon(tile(R.drawable.ic_forward, mirror = nav?.let(RideText.isLeft) == true))
                 .addAction(0, getString(R.string.stop), action(ACTION_STOP_RIDE))
                 .addAction(0, getString(R.string.open), openApp(this))
             phase is Ride.Phase.Done -> b.setContentTitle(getString(R.string.ride_done))
-                .setContentText(RideText.rideDone(this, phase.km, phase.minutes, units))
+                .setContentText(RideText.rideDoneLine(this, phase.km, phase.minutes, units))
             connected -> b.setContentTitle(getString(R.string.connected_to, bike))
+                .setContentText(getString(R.string.notif_start_route))
             connection == Ride.Connection.BluetoothOff -> b.setContentTitle(getString(R.string.bluetooth_off))
+                .setContentText(getString(R.string.bluetooth_off_line))
             else -> b.setContentTitle(getString(R.string.looking_for, bike))
+                .setContentText(getString(R.string.notif_turn_key))
         }
         return b.build()
     }

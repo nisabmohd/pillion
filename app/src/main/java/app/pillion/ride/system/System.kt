@@ -110,9 +110,17 @@ object Maps {
         context.packageManager.getApplicationInfo(PACKAGE, 0).enabled
     }.getOrDefault(false)
 
-    /** Opens Google Maps on its own search. */
-    fun openSearch(context: Context): Boolean =
-        context.packageManager.getLaunchIntentForPackage(PACKAGE)?.let { SystemPages.open(context, it) } ?: false
+    /**
+     * Where to? (20): Google Maps' directions screen, from your location, two-wheeler already
+     * picked, cursor in "Choose destination". Falls back to just opening Maps.
+     */
+    fun openSearch(context: Context): Boolean {
+        val directions = Intent(Intent.ACTION_VIEW, Uri.parse(DIRECTIONS)).setPackage(PACKAGE)
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)
+        return SystemPages.open(context, *listOfNotNull(directions, launch).toTypedArray())
+    }
+
+    private const val DIRECTIONS = "https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler"
 
     /** Starts navigation in two-wheeler mode, or opens a pasted Maps link. */
     fun navigate(context: Context, place: Place): Boolean {

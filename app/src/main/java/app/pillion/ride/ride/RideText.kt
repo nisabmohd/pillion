@@ -23,6 +23,31 @@ object RideText {
         }
     }
 
+    /** "Right in 350 m" (no road). */
+    fun turnShort(context: Context, nav: NavState, units: Units): String = when (nav.maneuver) {
+        Maneuver.REROUTING, Maneuver.ARRIVED, Maneuver.CANCELLED -> maneuver(context, nav)
+        else -> context.getString(R.string.turn_in, maneuver(context, nav), distance(context, nav.distanceM, units))
+    }
+
+    /** "Linking Rd · arrive 14:32", either part may be missing. */
+    fun roadAndEta(context: Context, nav: NavState): String? {
+        val eta = nav.eta?.let { context.getString(R.string.arrive_at, clock(context, it)) }
+        return listOfNotNull(nav.road?.takeIf { it.isNotBlank() }, eta).joinToString(" · ").ifEmpty { null }
+    }
+
+    /** 14:32 or 2:32 PM, as the phone is set. */
+    fun clock(context: Context, time: java.time.LocalTime): String {
+        val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+        return time.format(java.time.format.DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    }
+
+    /** "82 km · 1h 52m" */
+    fun rideDoneLine(context: Context, km: Double, minutes: Int, units: Units): String =
+        context.getString(R.string.ride_done_line, distance(context, (km * 1000).roundToInt(), units), duration(context, minutes))
+
+    private fun duration(context: Context, minutes: Int): String =
+        if (minutes >= 60) context.getString(R.string.time_h_m, minutes / 60, minutes % 60) else context.getString(R.string.time_m, minutes)
+
     /** "Right in 350 m · Linking Rd" */
     fun turn(context: Context, nav: NavState, units: Units): String {
         val what = maneuver(context, nav)

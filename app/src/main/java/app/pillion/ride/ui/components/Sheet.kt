@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,7 +34,12 @@ import app.pillion.ride.ui.theme.Shapes
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PillionSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun PillionSheet(
+    onDismiss: () -> Unit,
+    header: @Composable ColumnScope.() -> Unit = {},
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -47,12 +54,22 @@ fun PillionSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> U
         },
     ) {
         InSheet {
+            // docs/STATES.md: at most 90% of the screen; header and buttons pinned, the middle scrolls.
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                Modifier.fillMaxWidth()
+                    .heightIn(max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * Dimens.SheetMaxFraction)
+                    .navigationBarsPadding()
                     .padding(start = Dimens.SheetSide, end = Dimens.SheetSide, top = Dimens.CardPadding, bottom = Dimens.SheetBottom),
                 verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
-                content = content,
-            )
+            ) {
+                header()
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+                    content = content,
+                )
+                if (footer != null) footer()
+            }
         }
     }
 }

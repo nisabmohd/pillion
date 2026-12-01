@@ -33,6 +33,7 @@ import app.pillion.ride.ui.components.PillionScreen
 import app.pillion.ride.ui.components.PillionTopBar
 import app.pillion.ride.ui.components.RowGroup
 import app.pillion.ride.ui.components.RowSpec
+import app.pillion.ride.ui.components.SectionHeader
 import app.pillion.ride.ui.components.TileContent
 import app.pillion.ride.ui.components.Trailing
 import app.pillion.ride.ui.theme.Dimens
@@ -114,14 +115,17 @@ fun PermissionsScreen(onBack: () -> Unit, onRestricted: () -> Unit, onContinue: 
                 onClick = { if (!phone) request.launch(Perms.phone) },
             ),
             RowSpec(
-                stringResource(R.string.perm_overlay), stringResource(R.string.perm_overlay_line), TileContent.Icon(R.drawable.ic_widget),
-                trailing = if (overlay) Trailing.Check else Trailing.Button(allow, primary = false),
-                onClick = { if (!overlay) SystemPages.overlay(context) },
-            ),
-            RowSpec(
                 stringResource(R.string.perm_battery), stringResource(R.string.perm_battery_line), TileContent.Icon(R.drawable.ic_danger),
                 trailing = if (battery) Trailing.Check else Trailing.Button(allow),
                 onClick = { if (!battery) SystemPages.batteryOptimization(context) },
+            ),
+        )
+        SectionHeader(stringResource(R.string.optional))
+        RowGroup(
+            RowSpec(
+                stringResource(R.string.perm_overlay), stringResource(R.string.perm_overlay_line), TileContent.Icon(R.drawable.ic_widget),
+                trailing = if (overlay) Trailing.Check else Trailing.Button(allow, primary = false),
+                onClick = { if (!overlay) SystemPages.overlay(context) },
             ),
         )
     }

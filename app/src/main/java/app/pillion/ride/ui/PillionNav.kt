@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import app.pillion.ride.container
 import app.pillion.ride.ui.screens.AboutScreen
 import app.pillion.ride.ui.screens.AlertsScreen
+import app.pillion.ride.ui.screens.ConsoleTestScreen
 import app.pillion.ride.ui.screens.FeedbackSheet
 import app.pillion.ride.ui.screens.HomeScreen
 import app.pillion.ride.ui.screens.PairScreen
@@ -32,6 +33,7 @@ private object Route {
     const val SETTINGS = "settings"
     const val ALERTS = "alerts"
     const val ABOUT = "about"
+    const val CONSOLE_TEST = "console_test"
 }
 
 @Composable
@@ -59,12 +61,20 @@ fun PillionNav() {
         composable(Route.PAIR) {
             PairScreen(
                 onBack = nav::up,
-                onPaired = { nav.navigate(Route.HOME) { popUpTo(0) { inclusive = true } } },
+                onPaired = {
+                    // Home underneath, console test (07) on top: Back or Skip lands on Home.
+                    nav.navigate(Route.HOME) { popUpTo(0) { inclusive = true } }
+                    nav.navigate(Route.CONSOLE_TEST)
+                },
+                onSkip = { nav.navigate(Route.HOME) { popUpTo(0) { inclusive = true } } },
                 onFeedback = { feedback = true },
             )
         }
         composable(Route.HOME) {
-            HomeScreen(onSettings = { nav.navigate(Route.SETTINGS) }, onPair = { nav.navigate(Route.PAIR) })
+            HomeScreen(
+                onSettings = { nav.navigate(Route.SETTINGS) }, onPair = { nav.navigate(Route.PAIR) },
+                onConsoleTest = { nav.navigate(Route.CONSOLE_TEST) },
+            )
         }
         composable(Route.SETTINGS) {
             SettingsScreen(
@@ -72,10 +82,14 @@ fun PillionNav() {
                 onPair = { nav.navigate(Route.PAIR) },
                 onAlerts = { nav.navigate(Route.ALERTS) },
                 onAbout = { nav.navigate(Route.ABOUT) },
+                onConsoleTest = { nav.navigate(Route.CONSOLE_TEST) },
             )
         }
         composable(Route.ALERTS) { AlertsScreen(onBack = nav::up) }
         composable(Route.ABOUT) { AboutScreen(onBack = nav::up) }
+        composable(Route.CONSOLE_TEST) {
+            ConsoleTestScreen(onBack = nav::up, onDone = nav::up, onFeedback = { feedback = true })
+        }
     }
     if (feedback) FeedbackSheet { feedback = false }
 }

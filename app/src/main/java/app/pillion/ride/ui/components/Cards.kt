@@ -9,11 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import app.pillion.ride.ui.theme.Tints
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -40,41 +48,76 @@ import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
 import app.pillion.ride.ui.theme.Shapes
 
-/** Home's bike card: status pill, bike name, one line, chevron, optional action pill. */
+/**
+ * Home's bike card (10–16): 56 tile (white when connected), bike name, status line
+ * ("● Connected · Console ready", "● Live → Right in 350 m"), chevron, optional action pill.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BikeCard(
+    name: String,
     status: String,
     live: Boolean,
-    name: String,
     line: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    @DrawableRes lineIcon: Int? = null,
+    mirrorLineIcon: Boolean = false,
     action: String? = null,
     @DrawableRes actionIcon: Int? = null,
     onAction: () -> Unit = {},
+    tone: Tone = if (live) Tone.Ok else Tone.None,
 ) {
     Column(
         Modifier.fillMaxWidth().clip(Shapes.Card).background(PillionColors.Surface1)
-            .clickable(role = Role.Button, onClick = onClick).padding(Dimens.CardPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(Dimens.RowPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.ScreenPadding),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { StatusPill(status, live) }
-            PIcon(R.drawable.ic_chevron_right, Dimens.SmallIcon, PillionColors.Muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.RowContentGap)) {
+            Tile(TileContent.Icon(R.drawable.ic_bluetooth), inverted = live, size = Dimens.BikeTile, iconSize = Dimens.BikeTileIcon)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.SmallGap)) {
+                Text(name, style = PillionType.title, color = PillionColors.OnSurface)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(Dimens.Dot).clip(Shapes.Circle).then(
+                            if (tone != Tone.None) Modifier.background(tone.color) else Modifier.border(Dimens.DotRing, PillionColors.Muted, Shapes.Circle),
+                        ),
+                    )
+                    Text(status, style = PillionType.status, color = if (tone != Tone.None) tone.color else PillionColors.Muted)
+                    if (lineIcon != null) PIcon(lineIcon, Dimens.ChipIcon, PillionColors.Muted, mirror = mirrorLineIcon)
+                    else Text(SEPARATOR, style = PillionType.bodySmall, color = PillionColors.Muted)
+                    Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
+                }
+            }
+            if (onClick != null) PIcon(R.drawable.ic_chevron_right, Dimens.SmallIcon, PillionColors.Muted)
         }
-        Column {
-            Text(name, style = PillionType.headline, color = PillionColors.OnSurface)
-            Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
-        }
-        if (action != null) {
-            Spacer(Modifier.height(Dimens.SmallGap))
-            PillionButton(action, onAction, size = ButtonSize.Mid, icon = actionIcon)
-        }
+        if (action != null) PillionButton(action, onAction, size = ButtonSize.Mid, icon = actionIcon)
     }
 }
 
+private const val SEPARATOR = "·"
+
 /** 64 pill: magnifer, "Where to?", and a "Google Maps" tag on the right. */
 @Composable
-fun SearchPill(onClick: () -> Unit) {
+fun SearchPill(onClick: () -> Unit, needs: String? = null) {
+    if (needs != null) {
+        // Disabled (docs/STATES.md): grey bar, outline, the text says what's needed. Not tappable.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dimens.Search).clip(Shapes.Pill).background(PillionColors.Surface1)
+                .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Pill)
+                .semantics { disabled() }
+                .padding(horizontal = Dimens.CardPadding, vertical = Dimens.InlineGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+        ) {
+            PIcon(R.drawable.ic_search, Dimens.SearchIcon, PillionColors.Muted)
+            Text(needs, style = PillionType.body, color = PillionColors.Muted, modifier = Modifier.weight(1f))
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dimens.Search).clip(Shapes.Pill).background(PillionColors.Surface1)
             .clickable(role = Role.Button, onClick = onClick)
@@ -97,21 +140,21 @@ fun SearchPill(onClick: () -> Unit) {
 
 /** A problem on Home: outlined card, inverted tile, title + line, small white action. */
 @Composable
-fun Banner(@DrawableRes icon: Int, title: String, line: String, action: String, onAction: () -> Unit) {
+fun Banner(@DrawableRes icon: Int, title: String, line: String, action: String, tone: Tone = Tone.Warn, onAction: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(Shapes.Card).background(PillionColors.Surface1)
-            .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Card)
+            .border(Dimens.Hairline, if (tone != Tone.None) tone.color.copy(alpha = Tints.Outline) else PillionColors.Surface3, Shapes.Card)
             .clickable(role = Role.Button, onClick = onAction)
             .padding(Dimens.RowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.RowContentGap),
     ) {
-        Tile(TileContent.Icon(icon), inverted = true)
+        Tile(TileContent.Icon(icon), inverted = tone == Tone.None, tone = tone)
         Column(Modifier.weight(1f)) {
-            Text(title, style = PillionType.titleSmallStrong, color = PillionColors.OnSurface)
+            Text(title, style = PillionType.titleSmall, color = PillionColors.OnSurface)
             Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
         }
-        PillionButton(action, onAction, size = ButtonSize.Mid)
+        PillionButton(action, onAction, size = ButtonSize.Small)
     }
 }
 
@@ -151,15 +194,18 @@ fun WarningCard(title: String, text: String) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap)) {
             PIcon(R.drawable.ic_danger, Dimens.SmallIcon, PillionColors.Muted)
-            Text(title, style = PillionType.titleSmallStrong, color = PillionColors.OnSurface)
+            Text(title, style = PillionType.titleSmall, color = PillionColors.OnSurface)
         }
         Text(text, style = PillionType.bodySmall, color = PillionColors.Muted)
     }
 }
 
-/** Pairing radar: 4 rings pulsing outward around an 88 inverted tile. */
+/** A bike found on the radar (04). */
+data class RadarItem(val key: String, val name: String, val onClick: () -> Unit)
+
+/** Pairing radar: 4 rings pulsing outward around an 88 inverted tile; found bikes as pills on it. */
 @Composable
-fun Radar(@DrawableRes icon: Int) {
+fun Radar(@DrawableRes icon: Int, bikes: List<RadarItem> = emptyList()) {
     val pulse = rememberInfiniteTransition(label = "radar")
     val t by pulse.animateFloat(0f, 1f, Motion.radar, label = "t")
     Box(Modifier.fillMaxWidth().height(Dimens.RadarBox), contentAlignment = Alignment.Center) {
@@ -175,16 +221,44 @@ fun Radar(@DrawableRes icon: Int) {
             )
         }
         Tile(TileContent.Icon(icon), inverted = true, size = Dimens.HeroTile, iconSize = Dimens.HeroIcon)
+        bikes.take(Dimens.RadarSpots.size).forEachIndexed { i, bike ->
+            val (x, y) = Dimens.RadarSpots[i]
+            Box(Modifier.offset(x, y)) { RadarBike(bike.name, strongest = i == 0, onClick = bike.onClick) }
+        }
+    }
+}
+
+/** RadarBike: 44 pill, bluetooth icon + name; strongest = white, others outlined. */
+@Composable
+fun RadarBike(name: String, strongest: Boolean, onClick: () -> Unit) {
+    val fg = if (strongest) PillionColors.OnPrimary else PillionColors.OnSurface
+    Row(
+        Modifier.heightIn(min = Dimens.ButtonMid).clip(Shapes.Pill)
+            .background(if (strongest) PillionColors.OnSurface else PillionColors.Surface1)
+            .border(Dimens.Hairline, if (strongest) PillionColors.OnSurface else PillionColors.Surface3, Shapes.Pill)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = Dimens.ChipPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+    ) {
+        PIcon(R.drawable.ic_bluetooth, Dimens.ChipIcon, fg)
+        Text(name, style = PillionType.buttonSmall, color = fg)
     }
 }
 
 /** A pill text field with a lead icon (Save a place). */
 @Composable
-fun FieldPill(value: String, onChange: (String) -> Unit, hint: String, @DrawableRes icon: Int, onDone: () -> Unit = {}) {
+fun FieldPill(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    @DrawableRes icon: Int,
+    clearDescription: String? = null,
+    onDone: () -> Unit = {},
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dimens.Search - Dimens.InlineGap).clip(Shapes.Field)
             .background(if (LocalInSheet.current) PillionColors.Surface2 else PillionColors.Surface1)
-            .padding(horizontal = Dimens.CardPadding),
+            .padding(start = Dimens.CardPadding, end = Dimens.InlineGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
     ) {
@@ -199,6 +273,13 @@ fun FieldPill(value: String, onChange: (String) -> Unit, hint: String, @Drawable
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+        if (value.isNotEmpty() && clearDescription != null) {
+            Box(
+                Modifier.size(Dimens.IconButton).clip(Shapes.Circle)
+                    .clickable(role = Role.Button, onClickLabel = clearDescription) { onChange("") },
+                contentAlignment = Alignment.Center,
+            ) { PIcon(R.drawable.ic_close, Dimens.SmallIcon, PillionColors.Muted, clearDescription) }
         }
     }
 }
@@ -216,3 +297,103 @@ fun SheetIcon(@DrawableRes icon: Int) {
 fun CenterNote(text: String) = Text(
     text, style = PillionType.bodySmall, color = PillionColors.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
 )
+
+/** Console test (07/08): "TEST 1 OF 3 · FULL" label over [count] bars, filled up to [current]. */
+@Composable
+fun StepBar(label: String, count: Int, current: Int) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Dimens.HeadingInset),
+        verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+    ) {
+        Text(label, style = PillionType.label, color = PillionColors.Muted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.StepBarGap)) {
+            repeat(count) { i ->
+                Box(
+                    Modifier.weight(1f).height(Dimens.StepBarH).clip(Shapes.Pill)
+                        .background(if (i <= current) PillionColors.OnSurface else PillionColors.Surface3),
+                )
+            }
+        }
+    }
+}
+
+/** "What you should see": a black console card with the test arrow, distance and optional road line. */
+@Composable
+fun ConsolePreview(distance: String, road: String?) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.ConsolePreview).clip(Shapes.Surface).background(PillionColors.Bg)
+            .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Surface).padding(Dimens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.InlineGap, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+            PIcon(R.drawable.ic_forward, Dimens.SearchIcon)
+            Text(distance, style = PillionType.stat, color = PillionColors.OnSurface)
+        }
+        if (road != null) Text(road.uppercase(), style = PillionType.label, color = PillionColors.Muted)
+    }
+}
+
+/**
+ * RoadEmpty (11): the logo's two road lines turning right, a dashed centre line and a white dot
+ * (you), then a title, a line and one primary pill. Geometry is in a 200-unit box, scaled to [Dimens.RoadArt].
+ */
+@Composable
+fun RoadEmpty(title: String, line: String, action: String, @DrawableRes icon: Int, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = Dimens.RoadArtTop),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(Dimens.RoadArt)) {
+            val u = size.width / ROAD_BOX
+            // Concentric like the logo: each line's corner radius shrinks by its inset.
+            fun road(x: Float, top: Float) = androidx.compose.ui.graphics.Path().apply {
+                val r = ROAD_RADIUS - (x - ROAD_LEFT)
+                moveTo(x * u, ROAD_END_Y * u)
+                lineTo(x * u, (top + r) * u)
+                arcTo(androidx.compose.ui.geometry.Rect(x * u, top * u, (x + 2 * r) * u, (top + 2 * r) * u), 180f, 90f, false)
+                lineTo(ROAD_RIGHT * u, top * u)
+            }
+            val solid = androidx.compose.ui.graphics.drawscope.Stroke(ROAD_WIDTH * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawPath(road(ROAD_LEFT, ROAD_OUTER_TOP), PillionColors.Surface3, style = solid)
+            drawPath(road(ROAD_LEFT + ROAD_GAP, ROAD_OUTER_TOP + ROAD_GAP), PillionColors.Surface3, style = solid)
+            val dash = androidx.compose.ui.graphics.drawscope.Stroke(
+                DASH_WIDTH * u, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(DASH * u, DASH * u)),
+            )
+            val mid = ROAD_GAP / 2
+            drawPath(road(ROAD_LEFT + mid, ROAD_OUTER_TOP + mid), PillionColors.Muted, style = dash)
+            drawCircle(PillionColors.OnSurface, DOT * u, androidx.compose.ui.geometry.Offset((ROAD_LEFT + mid) * u, DOT_Y * u))
+        }
+        Text(title, style = PillionType.titleSmall, color = PillionColors.OnSurface, textAlign = TextAlign.Center)
+        Text(line, style = PillionType.bodySmall, color = PillionColors.Muted, textAlign = TextAlign.Center)
+        PillionButton(action, onAction, style = ButtonStyle.Tonal, size = ButtonSize.Small, icon = icon)
+    }
+}
+
+// Road geometry in a 200-unit box (from 11-home-first-run.png).
+private const val ROAD_BOX = 200f
+private const val ROAD_LEFT = 10f
+private const val ROAD_RIGHT = 195f
+private const val ROAD_OUTER_TOP = 8f
+private const val ROAD_GAP = 70f
+private const val ROAD_END_Y = 182f
+private const val ROAD_RADIUS = 114f
+private const val ROAD_WIDTH = 10f
+private const val DASH_WIDTH = 4f
+private const val DASH = 10f
+private const val DOT = 8f
+private const val DOT_Y = 160f
+
+/** DisabledArea: things that need the bike, at 32% and not tappable while it isn't usable (docs/STATES.md). */
+@Composable
+fun DisabledArea(disabled: Boolean, content: @Composable () -> Unit) {
+    if (!disabled) return content()
+    Box(
+        Modifier.alpha(Tints.Disabled).semantics { disabled() }.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        },
+    ) { content() }
+}

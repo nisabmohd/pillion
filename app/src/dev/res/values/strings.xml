@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug build only: Phase 0 console bench. -->
+<!-- Dev build only: console bench. -->
 <resources>
-    <string name="debug_label">Pillion debug</string>
+    <string name="debug_label">Console lab</string>
     <string name="debug_title">Console bench</string>
     <string name="debug_scan">Scan</string>
     <string name="debug_stop_scan">Stop scan</string>

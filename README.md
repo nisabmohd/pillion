@@ -21,7 +21,7 @@ Download the APK from Releases. On Android 13+, allow **restricted settings** fo
 Buy me a coffee · GitHub Sponsors · Star this repo.
 
 ## For contributors
-Single-module Android app (Kotlin, Compose). Build with `./gradlew :app:assembleDebug`.
+Single-module Android app (Kotlin, Compose). Build with `./gradlew :app:assembleFossDebug` (`foss` = public app, `dev` = same + console bench).
 Issues and pull requests are welcome.
 
-Licence: GPL-3.0. Font: Space Grotesk (OFL). Icons: Solar by 480 Design (CC BY 4.0).
+Licence: GPL-3.0. Fonts: Racing Sans One, JetBrains Mono (OFL). Icons: Solar by 480 Design (CC BY 4.0).

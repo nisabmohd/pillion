@@ -8,6 +8,7 @@ import app.pillion.console.ble.ConsoleLink
 import app.pillion.console.ble.ConsoleScanner
 import app.pillion.console.nav.NavState
 import app.pillion.console.protocol.ConsoleEvent
+import app.pillion.console.protocol.Flavor
 import app.pillion.console.protocol.HeroProtocol
 import app.pillion.console.protocol.Maneuver
 import app.pillion.ride.data.Settings
@@ -142,6 +143,12 @@ class Ride(private val app: Context, private val settings: Settings, private val
     }
 
     private suspend fun keepConnected(address: String) {
+        // Console lab › Fake bike: pretend to be connected so Home, Maps, bubble and notification can be
+        // checked without a console. Frames go nowhere.
+        if (address == FAKE_ADDRESS) {
+            _connection.value = Connection.Connected
+            kotlinx.coroutines.awaitCancellation()
+        }
         var first = true
         while (currentCoroutineContextActive()) {
             _connection.value = if (first) Connection.Connecting else Connection.Offline
@@ -262,13 +269,43 @@ class Ride(private val app: Context, private val settings: Settings, private val
     fun sendTestTurn() {
         if (_phase.value is Phase.Live) return
         scope.launch {
-            val turn = NavState(Maneuver.RIGHT, 350, road = "Pillion test")
+            val turn = NavState(Maneuver.RIGHT, 350, road = TEST_ROAD)
             repeat(TEST_FRAMES) {
                 link.send(turn.frame(flavor), "nav")
                 delay(NAV_REPEAT_MS)
             }
             link.send(NavState.Cancelled.frame(flavor), "nav")
         }
+    }
+
+    private var consoleTest: Job? = null
+    private var consoleTestFlavor: Flavor? = null
+
+    /**
+     * Console test (07/08): send the test turn in [type]'s frame every 800 ms, like a real ride,
+     * until [stopConsoleTest]. Nav only: no call or music frames.
+     */
+    fun startConsoleTest(type: Flavor) {
+        if (_phase.value is Phase.Live) return
+        consoleTest?.cancel()
+        consoleTestFlavor = type
+        consoleTest = scope.launch {
+            val turn = NavState(Maneuver.RIGHT, 350, road = TEST_ROAD)
+            while (isActive) {
+                link.send(turn.frame(type), "nav")
+                delay(NAV_REPEAT_MS)
+            }
+        }
+    }
+
+    /** Stop the console test and clear the turn off the console. */
+    fun stopConsoleTest() {
+        val job = consoleTest ?: return
+        job.cancel()
+        consoleTest = null
+        val type = consoleTestFlavor ?: flavor
+        consoleTestFlavor = null
+        if (_phase.value !is Phase.Live) link.send(NavState.Cancelled.frame(type), "nav")
     }
 
     // ---------------------------------------------------------------- console buttons
@@ -288,9 +325,11 @@ class Ride(private val app: Context, private val settings: Settings, private val
         private const val RECONNECT_HOLD_MS = 10_000L
         private const val SCAN_RETRY_MS = 5_000L
         private const val WAITING_MS = 5 * 60_000L
-        private const val DONE_MS = 8_000L
+        private const val DONE_MS = 10_000L // "Ride done" notification, then back to connected
         private const val ARRIVAL_M = 100
         private const val TEST_FRAMES = 6
+        private const val TEST_ROAD = "PILLION TEST"
+        const val FAKE_ADDRESS = "00:00:00:00:00:00"
     }
 }
 

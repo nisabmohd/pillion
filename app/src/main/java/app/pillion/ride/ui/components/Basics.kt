@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
 import app.pillion.ride.ui.theme.Shapes
+import app.pillion.ride.ui.theme.Tints
 
 /** True inside a sheet: rows use surface2 and tiles surface3 (docs/DESIGN.md › Sheets). */
 val LocalInSheet = compositionLocalOf { false }
@@ -55,25 +57,46 @@ fun PIcon(@DrawableRes icon: Int, size: Dp, tint: Color = PillionColors.OnSurfac
     )
 }
 
+/** Status colour: only for state (docs/DESIGN.md). None = white/grey. */
+enum class Tone {
+    None, Ok, Warn, Error;
+
+    val color: Color
+        get() = when (this) {
+            None -> PillionColors.OnSurface
+            Ok -> PillionColors.Ok
+            Warn -> PillionColors.Warn
+            Error -> PillionColors.Error
+        }
+}
+
 /** What a [Tile] shows. */
 sealed interface TileContent {
     data class Icon(@DrawableRes val res: Int, val mirror: Boolean = false) : TileContent
     data class Number(val value: Int) : TileContent
+    /** Short text, e.g. "Aa" for fonts. */
+    data class Text(val value: String) : TileContent
 }
 
 /** 44 circle on surface2 (surface3 in sheets) with a 22 icon. [inverted] = white with black icon. */
 @Composable
-fun Tile(content: TileContent, inverted: Boolean = false, size: Dp = Dimens.Tile, iconSize: Dp = Dimens.TileIcon) {
+fun Tile(content: TileContent, inverted: Boolean = false, size: Dp = Dimens.Tile, iconSize: Dp = Dimens.TileIcon, tone: Tone = Tone.None) {
     val bg = when {
+        tone != Tone.None -> tone.color.copy(alpha = Tints.Fill)
         inverted -> PillionColors.OnSurface
         LocalInSheet.current -> PillionColors.Surface3
         else -> PillionColors.Surface2
     }
-    val fg = if (inverted) PillionColors.OnPrimary else PillionColors.OnSurface
+    val fg = when {
+        tone != Tone.None -> tone.color
+        inverted -> PillionColors.OnPrimary
+        else -> PillionColors.OnSurface
+    }
     Box(Modifier.size(size).clip(Shapes.Circle).background(bg), contentAlignment = Alignment.Center) {
         when (content) {
             is TileContent.Icon -> PIcon(content.res, iconSize, fg, mirror = content.mirror)
             is TileContent.Number -> Text(content.value.toString(), style = PillionType.number, color = fg)
+            is TileContent.Text -> Text(content.value, style = PillionType.number, color = fg)
         }
     }
 }
@@ -109,6 +132,7 @@ fun PillionTopBar(
     @DrawableRes actionIcon: Int? = null,
     actionDescription: String = "",
     onAction: () -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dimens.TopBar).padding(horizontal = Dimens.ScreenPadding),
@@ -129,6 +153,7 @@ fun PillionTopBar(
             )
         }
         if (actionIcon != null) PillionIconButton(actionIcon, actionDescription, onAction)
+        trailing?.invoke()
     }
 }
 
@@ -148,7 +173,7 @@ fun PageHead(title: String, line: String? = null) {
 @Composable
 fun SectionHeader(text: String) {
     Text(
-        text.uppercase(), style = PillionType.label, color = PillionColors.Muted,
+        text, style = PillionType.label, color = PillionColors.Muted,
         modifier = Modifier.fillMaxWidth().padding(start = Dimens.HeadingInset, top = Dimens.SectionTop, bottom = Dimens.SectionBottom)
             .semantics { heading() },
     )
@@ -171,22 +196,25 @@ fun FootNote(text: String, center: Boolean = false, onClick: (() -> Unit)? = nul
 fun HeroText(title: String, line: String, center: Boolean = false) {
     val align = if (center) TextAlign.Center else TextAlign.Start
     Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.HeadingInset), verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-        Text(title, style = if (center) PillionType.titleSmallStrong else PillionType.display, color = PillionColors.OnSurface, textAlign = align, modifier = Modifier.fillMaxWidth())
+        Text(title, style = if (center) PillionType.titleSmall else PillionType.display, color = PillionColors.OnSurface, textAlign = align, modifier = Modifier.fillMaxWidth())
         Text(line, style = if (center) PillionType.bodySmall else PillionType.body, color = PillionColors.Muted, textAlign = align, modifier = Modifier.fillMaxWidth())
     }
 }
 
 /** App name next to the logo (Welcome, About). */
 @Composable
-fun LogoTitle(title: String, line: String? = null) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun LogoTitle(title: String, line: String? = null, onLongClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Dimens.HeadingInset),
+        Modifier.fillMaxWidth()
+            .then(if (onLongClick != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = {}) else Modifier)
+            .padding(horizontal = Dimens.HeadingInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.ScreenPadding),
     ) {
         Logo()
         Column {
-            Text(title, style = PillionType.title, color = PillionColors.OnSurface)
+            Text(title, style = PillionType.sheetTitle, color = PillionColors.OnSurface)
             if (line != null) Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
         }
     }
@@ -201,7 +229,7 @@ fun StatusPill(label: String, live: Boolean) {
                 if (live) Modifier.background(PillionColors.OnSurface) else Modifier.border(Dimens.DotRing, PillionColors.Muted, Shapes.Circle),
             ),
         )
-        Text(label.uppercase(), style = PillionType.label, color = if (live) PillionColors.OnSurface else PillionColors.Muted)
+        Text(label, style = PillionType.label, color = if (live) PillionColors.OnSurface else PillionColors.Muted)
     }
 }
 

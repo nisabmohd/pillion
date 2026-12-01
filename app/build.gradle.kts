@@ -14,8 +14,8 @@ android {
         applicationId = "app.pillion.ride"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     signingConfigs {
@@ -33,8 +33,8 @@ android {
     }
 
     buildTypes {
-        // Every build is signed with the Pillion key when keystore/ exists, so debug and release
-        // APKs install over each other on the phone.
+        // Every build is signed with the Pillion key when keystore/ exists, so all of them install
+        // over each other: one Pillion on the phone.
         debug {
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
@@ -43,6 +43,21 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    // foss = the GitHub Releases app. dev = the same app + Settings › Console bench and the Maps log.
+    // Same applicationId: only one Pillion is ever installed.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("foss") {
+            dimension = "edition"
+            buildConfigField("boolean", "DEV", "false")
+        }
+        create("dev") {
+            dimension = "edition"
+            versionNameSuffix = "-dev"
+            buildConfigField("boolean", "DEV", "true")
         }
     }
 

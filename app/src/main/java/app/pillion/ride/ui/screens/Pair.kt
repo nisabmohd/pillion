@@ -37,6 +37,8 @@ import app.pillion.ride.ui.components.Radar
 import app.pillion.ride.ui.components.RowGroup
 import app.pillion.ride.ui.components.RowSpec
 import app.pillion.ride.ui.components.SectionHeader
+import app.pillion.ride.ui.components.RadarItem
+import app.pillion.ride.ui.components.SkipPill
 import app.pillion.ride.ui.components.TileContent
 import app.pillion.ride.ui.components.Trailing
 import kotlinx.coroutines.Job
@@ -72,10 +74,11 @@ class PairModel(app: Application) : AndroidViewModel(app) {
             }
             if (result == null) stage.value = if (found.value.isEmpty()) Stage.NotFound else Stage.Pick
         }
-        viewModelScope.launch {
-            delay(AUTO_PICK_MS)
-            if (stage.value == Stage.Searching && found.value.isNotEmpty() && !all) stage.value = Stage.Pick
-        }
+    }
+
+    fun cantFind() {
+        job?.cancel()
+        stage.value = Stage.NotFound
     }
 
     fun foundIt() {
@@ -90,14 +93,13 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val SCAN_MS = 15_000L
-        const val AUTO_PICK_MS = 6_000L
         const val BT_WAIT_MS = 30_000L
         const val POLL_MS = 500L
     }
 }
 
 @Composable
-fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onFeedback: () -> Unit) {
+fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onSkip: () -> Unit, onFeedback: () -> Unit) {
     val context = LocalContext.current
     val model: PairModel = viewModel()
     val stage by model.stage.collectAsStateWithLifecycle()
@@ -123,20 +125,41 @@ fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onFeedback: () -> Unit)
         }
     }
 
+    // Skip only in first setup: opened from inside the app (Pair / Switch bike), Back does that job.
+    // Home then shows "No bike yet" with a Pair button (15).
+    val firstSetup = remember { !context.container.settings.state.value.onboarded }
+    fun skip() {
+        scope.launch {
+            context.container.settings.setOnboarded()
+            RideService.start(context)
+            onSkip()
+        }
+    }
+
+    val skipPill: (@Composable () -> Unit)? =
+        if (firstSetup) ({ SkipPill(stringResource(R.string.skip_for_now), ::skip) }) else null
+
     when (stage) {
         PairModel.Stage.Searching -> PillionScreen(
-            topBar = { PillionTopBar(onBack = onBack) },
+            topBar = { PillionTopBar(onBack = onBack, trailing = skipPill) },
             bottom = {
-                CenterNote(stringResource(R.string.searching_nearby))
-                ButtonPair(stringResource(R.string.help), { Links.open(context, Links.HELP) }, stringResource(R.string.found_it), model::foundIt)
+                CenterNote(stringResource(if (found.isEmpty()) R.string.searching_nearby else R.string.tap_your_bike))
+                PillionButton(
+                    stringResource(R.string.cant_find_bike), model::cantFind, Modifier.fillMaxWidth(), style = ButtonStyle.Tonal,
+                )
             },
         ) {
             PageHead(stringResource(R.string.pair_title), stringResource(R.string.pair_line))
-            Radar(R.drawable.ic_bluetooth)
+            Radar(
+                R.drawable.ic_bluetooth,
+                found.sortedByDescending { it.rssi }.map { f ->
+                    RadarItem(f.address, f.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unnamed_console)) { pick(f) }
+                },
+            )
         }
 
         PairModel.Stage.Pick -> PillionScreen(
-            topBar = { PillionTopBar(onBack = onBack) },
+            topBar = { PillionTopBar(onBack = onBack, trailing = skipPill) },
             bottom = {
                 PillionButton(
                     stringResource(R.string.search_again), { model.search() }, Modifier.fillMaxWidth(),
@@ -163,7 +186,7 @@ fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onFeedback: () -> Unit)
         }
 
         PairModel.Stage.NotFound -> PillionScreen(
-            topBar = { PillionTopBar(onBack = onBack) },
+            topBar = { PillionTopBar(onBack = onBack, trailing = skipPill) },
             bottom = {
                 ButtonPair(stringResource(R.string.help), { Links.open(context, Links.HELP) }, stringResource(R.string.try_again), { model.search() })
             },
@@ -178,7 +201,7 @@ fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onFeedback: () -> Unit)
             SectionHeader(stringResource(R.string.still_stuck))
             RowGroup(
                 RowSpec(
-                    stringResource(R.string.show_all_devices), stringResource(R.string.show_all_devices_line), TileContent.Icon(R.drawable.ic_search),
+                    stringResource(R.string.show_all_devices), stringResource(R.string.show_all_devices_line), TileContent.Icon(R.drawable.ic_bluetooth),
                     trailing = Trailing.Chevron, onClick = { model.search(all = true) },
                 ),
                 RowSpec(

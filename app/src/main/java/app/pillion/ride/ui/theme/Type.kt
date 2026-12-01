@@ -12,40 +12,47 @@ import androidx.compose.ui.unit.sp
 import app.pillion.ride.R
 
 /*
- * One font: Space Grotesk (SIL OFL, res/raw/licence_ofl_space_grotesk.txt), one variable TTF
- * (ported from Burrow). Browsers draw strokes heavier than Android, so each weight is drawn a step
- * heavier than its name to match the PNGs (same as Burrow).
+ * Two fonts, fixed roles, both SIL OFL (res/raw/licence_ofl_*.txt):
+ * - Racing Sans One: headings 22 sp and up only, one weight, never bold.
+ * - Lexend: everything else, sizes and weights as in Burrow (maintainer's choice, 2026-12-02).
+ *   Variable TTF drawn a step heavier than nominal (440 / 540), like Burrow, so it matches the PNGs.
  */
-@OptIn(ExperimentalTextApi::class)
-private fun weight(name: FontWeight, drawn: Int) =
-    Font(R.font.space_grotesk, name, variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
+val RacingSansOne = FontFamily(Font(R.font.racing_sans_one, FontWeight.Normal))
 
-val SpaceGrotesk = FontFamily(
-    weight(FontWeight.Normal, 440),
-    weight(FontWeight.Medium, 540),
-    weight(FontWeight.SemiBold, 640),
-    weight(FontWeight.Bold, 720),
+@OptIn(ExperimentalTextApi::class)
+val Lexend = FontFamily(
+    Font(R.font.lexend, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(440))),
+    Font(R.font.lexend, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(540))),
 )
 
-// The only text styles. Never set a size or weight in a screen.
+// The only text styles. Never set a size, weight, style or font in a screen.
 object PillionType {
     // Line height in em, not sp, so wrapped lines never collide at large font sizes (Burrow, 2026-10-24).
-    private fun s(size: Int, line: Int, w: FontWeight, track: Double = 0.0) = TextStyle(
-        fontFamily = SpaceGrotesk, fontSize = size.sp, lineHeight = (line.toFloat() / size).em,
-        fontWeight = w, letterSpacing = (track / size).em, textDirection = TextDirection.ContentOrLtr,
+    private fun r(size: Int, line: Int) = TextStyle(
+        fontFamily = RacingSansOne, fontSize = size.sp, lineHeight = (line.toFloat() / size).em,
+        fontWeight = FontWeight.Normal, letterSpacing = (0.3 / size).em, textDirection = TextDirection.ContentOrLtr,
     )
-    val display = s(36, 40, FontWeight.SemiBold, -1.0)      // onboarding page titles
-    val headline = s(32, 38, FontWeight.SemiBold, -0.5)     // Home title, bike name
-    val sheetTitle = s(24, 30, FontWeight.SemiBold, -0.3)
-    val title = s(22, 28, FontWeight.SemiBold)              // top bar
-    val stat = s(22, 28, FontWeight.SemiBold).copy(fontFeatureSettings = "tnum")
-    val titleSmall = s(16, 22, FontWeight.Medium)           // row titles
-    val titleSmallStrong = s(16, 22, FontWeight.SemiBold)   // card titles
-    val body = s(16, 24, FontWeight.Normal)
-    val search = s(18, 24, FontWeight.Normal)              // "Where to?"
-    val bodySmall = s(14, 20, FontWeight.Normal)            // supporting lines (muted)
-    val label = s(13, 16, FontWeight.Medium, 0.6)           // UPPERCASE section headers
-    val button = s(16, 20, FontWeight.SemiBold)
-    val buttonSmall = s(14, 18, FontWeight.SemiBold)
-    val number = s(16, 22, FontWeight.SemiBold).copy(fontFeatureSettings = "tnum") // step numbers in tiles
+
+    private fun l(size: Int, line: Int, medium: Boolean = false) = TextStyle(
+        fontFamily = Lexend, fontSize = size.sp, lineHeight = (line.toFloat() / size).em,
+        fontWeight = if (medium) FontWeight.Medium else FontWeight.Normal, textDirection = TextDirection.ContentOrLtr,
+    )
+
+    // Racing Sans One
+    val display = r(36, 40)        // onboarding page titles
+    val headline = r(32, 38)       // Home "Pillion"
+    val sheetTitle = r(24, 30)
+    val title = r(22, 28)          // top bar, bike name, app name next to the logo
+
+    // Lexend, Burrow's scale
+    val stat = l(22, 28, medium = true)        // Burrow title
+    val titleSmall = l(16, 22, medium = true)  // row titles, card titles (Burrow titleSmall)
+    val body = l(16, 24)                       // intro lines (Burrow bodyLarge)
+    val search = l(16, 24)                     // "Where to?"
+    val bodySmall = l(14, 20)                  // supporting lines, muted (Burrow body)
+    val label = l(14, 20, medium = true)       // section headers (Burrow button)
+    val button = l(14, 20, medium = true)      // buttons, chips (Burrow button)
+    val buttonSmall = l(14, 20, medium = true)
+    val status = l(14, 20, medium = true)      // "Connected" in the bike card's status line
+    val number = l(16, 22, medium = true)      // step numbers and "Aa" in tiles
 }

@@ -24,20 +24,20 @@ import app.pillion.ride.ui.theme.PillionType
 import app.pillion.ride.ui.theme.Shapes
 
 /**
- * The floating bubble over Google Maps: 60 circle, surface1 + outline, logo mark, white live dot.
- * Disconnected = white circle with a black Bluetooth icon.
+ * The floating bubble over Google Maps: 60 circle, surface1 + outline, logo mark, green live dot.
+ * Disconnected = red circle with a white Bluetooth icon.
  */
 @Composable
 fun Bubble(live: Boolean, disconnected: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(Dimens.Bubble + Dimens.BubbleEdge * 2).padding(Dimens.BubbleEdge)) {
         Box(
             Modifier.size(Dimens.Bubble).shadow(Dimens.BubbleShadow, Shapes.Circle).clip(Shapes.Circle)
-                .background(if (disconnected) PillionColors.OnSurface else PillionColors.Surface1)
+                .background(if (disconnected) PillionColors.Error else PillionColors.Surface1)
                 .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Circle),
             contentAlignment = Alignment.Center,
         ) {
             if (disconnected) {
-                PIcon(R.drawable.ic_bluetooth, Dimens.TileIcon + Dimens.SmallGap, PillionColors.OnPrimary)
+                PIcon(R.drawable.ic_bluetooth, Dimens.TileIcon + Dimens.SmallGap, PillionColors.OnSurface)
             } else {
                 PIcon(R.drawable.ic_logo_mark, Dimens.BubbleLogo)
             }
@@ -45,7 +45,7 @@ fun Bubble(live: Boolean, disconnected: Boolean, modifier: Modifier = Modifier) 
         if (live && !disconnected) {
             Box(
                 Modifier.align(Alignment.TopEnd).size(Dimens.BubbleDot).clip(Shapes.Circle)
-                    .background(PillionColors.OnSurface).border(Dimens.DotRing, PillionColors.Bg, Shapes.Circle),
+                    .background(PillionColors.Ok).border(Dimens.DotRing, PillionColors.Bg, Shapes.Circle),
             )
         }
     }
@@ -70,9 +70,9 @@ fun BubbleCard(
         verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.RowContentGap)) {
-            if (disconnected) Tile(TileContent.Icon(R.drawable.ic_bluetooth), inverted = true) else Tile(TileContent.Icon(R.drawable.ic_logo_mark), iconSize = Dimens.TileLogo)
+            if (disconnected) Tile(TileContent.Icon(R.drawable.ic_bluetooth), tone = Tone.Error) else Tile(TileContent.Icon(R.drawable.ic_logo_mark), iconSize = Dimens.TileLogo)
             Column(Modifier.weight(1f)) {
-                Text(title, style = PillionType.titleSmallStrong, color = PillionColors.OnSurface)
+                Text(title, style = PillionType.titleSmall, color = PillionColors.OnSurface)
                 Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
             }
         }

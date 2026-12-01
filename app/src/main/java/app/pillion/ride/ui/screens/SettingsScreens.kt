@@ -21,6 +21,7 @@ import app.pillion.ride.system.Links
 import app.pillion.ride.system.Perms
 import app.pillion.ride.system.SystemPages
 import app.pillion.ride.ui.components.BlockGap
+import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.components.LogoTitle
 import app.pillion.ride.ui.components.PillionScreen
 import app.pillion.ride.ui.components.PillionTopBar
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /** 40 Settings. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit, onAbout: () -> Unit, onConsoleTest: () -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val settings by c.settings.state.collectAsStateWithLifecycle()
@@ -94,16 +95,26 @@ fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit,
             ),
             RowSpec(
                 stringResource(R.string.support_pillion), stringResource(R.string.support_pillion_line), TileContent.Icon(R.drawable.ic_hand_heart),
-                inverted = true, trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Support(weekly = false) },
+                trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Support(weekly = false) },
             ),
             RowSpec(
                 stringResource(R.string.about), stringResource(R.string.version, BuildConfig.VERSION_NAME), TileContent.Icon(R.drawable.ic_info),
                 trailing = Trailing.Chevron, onClick = onAbout,
             ),
         )
+        if (BuildConfig.DEV) {
+            SectionHeader(stringResource(R.string.section_developer))
+            RowGroup(
+                RowSpec(
+                    stringResource(R.string.console_bench), stringResource(R.string.console_bench_line), TileContent.Icon(R.drawable.ic_code),
+                    trailing = Trailing.Chevron,
+                    onClick = { openLab(context) },
+                ),
+            )
+        }
         BlockGap()
     }
-    Sheets(sheet, { sheet = it }, onPair)
+    Sheets(sheet, { sheet = it }, onPair, onConsoleTest)
 }
 
 /** 41 Console alerts. */
@@ -162,16 +173,17 @@ fun AlertsScreen(onBack: () -> Unit) {
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var sheet by remember { mutableStateOf<OpenSheet?>(null) }
+    var licence by remember { mutableStateOf<Licence?>(null) }
     PillionScreen(topBar = { PillionTopBar(stringResource(R.string.about), onBack = onBack) }) {
-        LogoTitle(stringResource(R.string.app_name), stringResource(R.string.about_line, BuildConfig.VERSION_NAME))
-        BlockGap()
+        // Dev build: long-press the version line for the Console lab (43).
+        LogoTitle(
+            stringResource(R.string.app_name), stringResource(R.string.about_line, BuildConfig.VERSION_NAME),
+            onLongClick = if (BuildConfig.DEV) ({ openLab(context) }) else null,
+        )
+        BlockGap(Dimens.TopGap)
         WarningCard(stringResource(R.string.unofficial_app), stringResource(R.string.about_warning))
         SectionHeader(stringResource(R.string.section_project))
         RowGroup(
-            RowSpec(
-                stringResource(R.string.source_code), stringResource(R.string.on_github), TileContent.Icon(R.drawable.ic_code),
-                trailing = Trailing.Chevron, onClick = { Links.open(context, Links.GITHUB) },
-            ),
             RowSpec(
                 stringResource(R.string.send_feedback), stringResource(R.string.send_feedback_line), TileContent.Icon(R.drawable.ic_letter),
                 trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Feedback },
@@ -184,22 +196,32 @@ fun AboutScreen(onBack: () -> Unit) {
         SectionHeader(stringResource(R.string.section_licences))
         RowGroup(
             RowSpec(
-                stringResource(R.string.lic_font), stringResource(R.string.lic_font_line), TileContent.Icon(R.drawable.ic_info),
-                trailing = Trailing.Chevron, onClick = { Links.open(context, FONT_URL) },
+                stringResource(R.string.pillion_on_github), lead = TileContent.Icon(R.drawable.ic_code),
+                trailing = Trailing.Value(stringResource(R.string.lic_gpl)), onClick = { Links.open(context, Links.GITHUB) },
             ),
             RowSpec(
-                stringResource(R.string.lic_icons), stringResource(R.string.lic_icons_line), TileContent.Icon(R.drawable.ic_info),
-                trailing = Trailing.Chevron, onClick = { Links.open(context, ICONS_URL) },
+                stringResource(R.string.lic_fonts), lead = TileContent.Text(stringResource(R.string.lic_fonts_tile)),
+                trailing = Trailing.Value(stringResource(R.string.lic_ofl)), onClick = { licence = Licence.Fonts },
             ),
             RowSpec(
-                stringResource(R.string.lic_app), stringResource(R.string.lic_app_line), TileContent.Icon(R.drawable.ic_code),
-                trailing = Trailing.Chevron, onClick = { Links.open(context, Links.GITHUB + "/blob/main/LICENSE") },
+                stringResource(R.string.lic_icons), lead = TileContent.Icon(R.drawable.ic_star),
+                trailing = Trailing.Value(stringResource(R.string.lic_cc_by)), onClick = { licence = Licence.Icons },
             ),
         )
         BlockGap()
     }
+    when (licence) {
+        Licence.App -> LicenceSheet(stringResource(R.string.app_name), R.raw.licence_gpl3) { licence = null }
+        Licence.Fonts -> LicenceSheet(stringResource(R.string.lic_fonts), R.raw.licence_ofl_racing_sans_one, R.raw.licence_ofl_lexend) { licence = null }
+        Licence.Icons -> LicenceSheet(stringResource(R.string.lic_icons), R.raw.licence_solar) { licence = null }
+        null -> Unit
+    }
     Sheets(sheet, { sheet = it }, {})
 }
 
-private const val FONT_URL = "https://github.com/floriankarsten/space-grotesk"
-private const val ICONS_URL = "https://icon-sets.iconify.design/solar/"
+private enum class Licence { App, Fonts, Icons }
+
+/** Console lab (43): dev build only, lives in app/src/dev. It takes the bike from Pillion while open. */
+private fun openLab(context: android.content.Context) {
+    runCatching { context.startActivity(android.content.Intent().setClassName(context, "app.pillion.ride.debug.DebugActivity")) }
+}

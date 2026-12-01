@@ -17,7 +17,7 @@ object MapsLog {
     private var last = ""
 
     fun write(context: Context, fields: List<String?>, parsed: NavState?) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEV) return
         val texts = fields.joinToString(" | ") { it.orEmpty().replace('\n', ' ') }
         if (texts == last) return
         last = texts

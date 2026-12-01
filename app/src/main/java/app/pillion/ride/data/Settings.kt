@@ -48,7 +48,7 @@ data class AppSettings(
     val loaded: Boolean = false,
     val onboarded: Boolean = false,
     val bike: Bike? = null,
-    val flavor: Flavor = Flavor.NAVIGATION,
+    val flavor: Flavor = Flavor.MUSIC, // "Full": the only type proven on the Xpulse 210 (docs/CONSOLE-TYPE.md)
     val alerts: Alerts = Alerts(),
     val bubble: Boolean = true,
     val units: Units = Units.KM,
@@ -81,7 +81,7 @@ class Settings(private val context: Context, scope: CoroutineScope) {
         loaded = true,
         onboarded = p[ONBOARDED] ?: false,
         bike = p[BIKE]?.let { runCatching { json.decodeFromString<Bike>(it) }.getOrNull() },
-        flavor = p[FLAVOR]?.let { runCatching { Flavor.valueOf(it) }.getOrNull() } ?: Flavor.NAVIGATION,
+        flavor = p[FLAVOR]?.let { runCatching { Flavor.valueOf(it) }.getOrNull() } ?: Flavor.MUSIC,
         alerts = Alerts(
             callerName = p[A_CALLER] ?: true,
             answerFromBike = p[A_ANSWER] ?: true,
@@ -102,6 +102,9 @@ class Settings(private val context: Context, scope: CoroutineScope) {
     suspend fun setOnboarded() = context.store.edit { it[ONBOARDED] = true }
 
     suspend fun setBike(bike: Bike?) = context.store.edit {
+        // Console type is per bike: a new bike starts again from Full until its test says otherwise.
+        val old = it[BIKE]?.let { s -> runCatching { json.decodeFromString<Bike>(s) }.getOrNull() }
+        if (bike?.address != old?.address) it.remove(FLAVOR)
         if (bike == null) it.remove(BIKE) else it[BIKE] = json.encodeToString(Bike.serializer(), bike)
     }
 

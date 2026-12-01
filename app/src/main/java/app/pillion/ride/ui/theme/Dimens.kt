@@ -35,6 +35,10 @@ object Dimens {
     val TileLogo = 36.dp
     val BubbleLogo = 46.dp
     val Dot = 8.dp
+    val RadioRing = 20.dp
+    val RadioStroke = 2.dp
+    val BikeTile = 56.dp
+    val BikeTileIcon = 28.dp
     val DotRing = 1.5.dp
 
     val RowOneLine = 64.dp
@@ -65,6 +69,7 @@ object Dimens {
     val SheetHandleW = 36.dp
     val SheetHandleH = 4.dp
     val SheetHandleTop = 12.dp
+    const val SheetMaxFraction = 0.9f // sheets stop at 90% of the screen height
 
     val Bubble = 60.dp
     val BubbleDot = 12.dp
@@ -75,9 +80,16 @@ object Dimens {
 
     val Radar = listOf(370.dp, 300.dp, 230.dp, 160.dp)
     val RadarBox = 380.dp
+    /** Where found bikes sit on the radar (04), as offsets from its centre: strongest first. */
+    val RadarSpots = listOf(97.dp to (-129).dp, (-101).dp to 140.dp, 100.dp to 112.dp, (-104).dp to (-118).dp)
     val GhostLineLong = 120.dp
     val GhostLineShort = 170.dp
     val GhostLineH = 10.dp
+    val StepBarH = 3.dp           // console test progress (07/08)
+    val StepBarGap = 6.dp
+    val ConsolePreview = 130.dp   // "What you should see" card
+    val RoadArt = 100.dp          // first-run road illustration (11)
+    val RoadArtTop = 72.dp
     val ContentMax = 600.dp
 }
 

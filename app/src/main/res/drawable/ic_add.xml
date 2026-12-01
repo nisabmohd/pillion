@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solar add-circle-bold-duotone by 480 Design, CC BY 4.0 (tools/solar_icon.py). Tint it in Compose. -->
+<!-- Solar add-circle-linear by 480 Design, CC BY 4.0 (tools/solar_icon.py). Tint it in Compose. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="@android:color/white" android:fillAlpha="0.5" android:pathData="M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12S6.477 2 12 2s10 4.477 10 10" />
-    <path android:fillColor="@android:color/white" android:pathData="M12.75 9a.75.75 0 0 0-1.5 0v2.25H9a.75.75 0 0 0 0 1.5h2.25V15a.75.75 0 0 0 1.5 0v-2.25H15a.75.75 0 0 0 0-1.5h-2.25z" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:pathData="M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0Z" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M15 12h-3m0 0H9m3 0V9m0 3v3" />
 </vector>
