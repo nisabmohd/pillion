@@ -30,7 +30,7 @@ import app.pillion.ride.ui.components.BikeCard
 import app.pillion.ride.ui.components.BlockGap
 import app.pillion.ride.ui.components.CenterNote
 import app.pillion.ride.ui.components.Chip
-import app.pillion.ride.ui.components.ChipRow
+import app.pillion.ride.ui.components.ChipScroller
 import app.pillion.ride.ui.components.RoadEmpty
 import app.pillion.ride.ui.components.DisabledArea
 import app.pillion.ride.ui.components.Tone
@@ -168,15 +168,15 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit, onConsoleTest: () -> 
         }
         SearchPill(whereTo, needs)
         BlockGap()
-        DisabledArea(disabled) { ChipRow {
+        DisabledArea(disabled) { ChipScroller {
             val home = settings.home
             val work = settings.work
             Chip(
-                stringResource(if (home == null) R.string.set_home else R.string.home), R.drawable.ic_home,
+                home?.title ?: stringResource(R.string.set_home), R.drawable.ic_home,
                 onLongClick = home?.let { { sheet = OpenSheet.SavePlace(it, PlaceKind.HOME) } },
             ) { if (home == null) sheet = OpenSheet.SavePlace(null, PlaceKind.HOME) else go(home) }
             Chip(
-                stringResource(if (work == null) R.string.set_work else R.string.work), R.drawable.ic_work,
+                work?.title ?: stringResource(R.string.set_work), R.drawable.ic_work,
                 onLongClick = work?.let { { sheet = OpenSheet.SavePlace(it, PlaceKind.WORK) } },
             ) { if (work == null) sheet = OpenSheet.SavePlace(null, PlaceKind.WORK) else go(work) }
             settings.others.forEach { p ->

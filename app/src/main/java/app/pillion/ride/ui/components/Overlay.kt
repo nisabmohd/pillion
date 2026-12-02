@@ -21,6 +21,7 @@ import app.pillion.ride.R
 import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
+import app.pillion.ride.ui.theme.withUnits
 import app.pillion.ride.ui.theme.Shapes
 
 /**
@@ -73,7 +74,7 @@ fun BubbleCard(
             if (disconnected) Tile(TileContent.Icon(R.drawable.ic_bluetooth), tone = Tone.Error) else Tile(TileContent.Icon(R.drawable.ic_logo_mark), iconSize = Dimens.TileLogo)
             Column(Modifier.weight(1f)) {
                 Text(title, style = PillionType.titleSmall, color = PillionColors.OnSurface)
-                Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
+                Text(withUnits(line, PillionType.bodySmall), style = PillionType.bodySmall, color = PillionColors.Muted)
             }
         }
         ButtonPair(left, onLeft, right, onRight, ButtonSize.Sheet, leftIcon, rightIcon)
@@ -91,7 +92,7 @@ fun MapToast(@DrawableRes icon: Int, text: String, live: Boolean = false, logo: 
         horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
     ) {
         if (logo) Tile(TileContent.Icon(R.drawable.ic_logo_mark), iconSize = Dimens.TileLogo) else PIcon(icon, Dimens.SmallIcon)
-        Text(text, style = PillionType.titleSmall, color = PillionColors.OnSurface)
+        Text(withUnits(text, PillionType.titleSmall), style = PillionType.titleSmall, color = PillionColors.OnSurface)
         if (live) Box(Modifier.size(Dimens.Dot).clip(Shapes.Circle).background(PillionColors.OnSurface))
     }
 }

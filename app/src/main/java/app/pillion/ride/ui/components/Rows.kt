@@ -28,6 +28,7 @@ import app.pillion.ride.R
 import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
+import app.pillion.ride.ui.theme.withUnits
 import app.pillion.ride.ui.theme.Shapes
 
 /** What sits at the end of a [ListRow]. */
@@ -97,8 +98,8 @@ fun ListRow(row: RowSpec, shape: Shape = Shapes.Surface) {
     ) {
         if (row.lead != null) Tile(row.lead, row.inverted, tone = if (row.danger) Tone.Error else Tone.None)
         Column(Modifier.weight(1f)) {
-            Text(row.title, style = PillionType.titleSmall, color = if (row.danger) PillionColors.Error else PillionColors.OnSurface)
-            if (line != null) Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
+            Text(withUnits(row.title, PillionType.titleSmall), style = PillionType.titleSmall, color = if (row.danger) PillionColors.Error else PillionColors.OnSurface)
+            if (line != null) Text(withUnits(line, PillionType.bodySmall), style = PillionType.bodySmall, color = PillionColors.Muted)
         }
         when (trailing) {
             Trailing.None -> Unit

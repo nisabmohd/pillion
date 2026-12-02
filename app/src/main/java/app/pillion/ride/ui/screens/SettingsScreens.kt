@@ -212,7 +212,7 @@ fun AboutScreen(onBack: () -> Unit) {
     }
     when (licence) {
         Licence.App -> LicenceSheet(stringResource(R.string.app_name), R.raw.licence_gpl3) { licence = null }
-        Licence.Fonts -> LicenceSheet(stringResource(R.string.lic_fonts), R.raw.licence_ofl_racing_sans_one, R.raw.licence_ofl_lexend) { licence = null }
+        Licence.Fonts -> LicenceSheet(stringResource(R.string.lic_fonts), R.raw.licence_ofl_racing_sans_one, R.raw.licence_ofl_inter, R.raw.licence_ofl_rajdhani) { licence = null }
         Licence.Icons -> LicenceSheet(stringResource(R.string.lic_icons), R.raw.licence_solar) { licence = null }
         null -> Unit
     }

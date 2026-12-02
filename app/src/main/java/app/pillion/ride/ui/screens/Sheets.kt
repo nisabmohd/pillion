@@ -13,6 +13,7 @@ import app.pillion.console.protocol.Flavor
 import app.pillion.ride.R
 import app.pillion.ride.data.Place
 import app.pillion.ride.data.PlaceKind
+import app.pillion.ride.data.PlaceLink
 import app.pillion.ride.data.Units
 import app.pillion.ride.system.Links
 import app.pillion.ride.ui.components.ButtonPair
@@ -124,13 +125,32 @@ fun ForgetSheet(name: String, onDismiss: () -> Unit, onForget: () -> Unit) {
     )
 }
 
-/** 32 Save a place, or 37 Edit <place> when [initial] is set (long-press a chip on Home). */
+/**
+ * 32 Save a place, or 37 Edit <place> when [initial] is set (long-press a pill on Home). docs/PLACES.md:
+ * Type, Name, Google Maps link (with Paste). The link is read here, offline, into an address or lat,lng.
+ */
 @Composable
 fun SavePlaceSheet(initial: Place?, kind: PlaceKind, onDismiss: () -> Unit, onSave: (Place) -> Unit, onRemove: () -> Unit) {
+    val context = LocalContext.current
+    val homeName = stringResource(R.string.home)
+    val workName = stringResource(R.string.work)
+    fun defaultName(k: PlaceKind) = when (k) { PlaceKind.HOME -> homeName; PlaceKind.WORK -> workName; PlaceKind.OTHER -> "" }
     var selected by remember { mutableStateOf(initial?.kind ?: kind) }
-    var query by remember { mutableStateOf(initial?.query.orEmpty()) }
-    val canSave = query.isNotBlank()
-    val save = { if (canSave) onSave(Place(selected, query.trim())) }
+    var name by remember { mutableStateOf(initial?.label?.ifBlank { null } ?: initial?.title ?: defaultName(kind)) }
+    var link by remember { mutableStateOf(initial?.link?.ifBlank { null } ?: initial?.query.orEmpty()) }
+    val parsed = remember(link) { PlaceLink.parse(link) }
+    val canSave = link.isNotBlank()
+    val save = {
+        if (canSave) {
+            val dest = parsed.destination ?: parsed.link ?: link.trim()
+            onSave(Place(selected, dest, name.trim().ifBlank { parsed.name ?: dest }, parsed.link.orEmpty()))
+        }
+    }
+    fun pick(k: PlaceKind) {
+        // Keep a name the rider typed; swap only the default one.
+        if (name.isBlank() || name == defaultName(selected)) name = defaultName(k)
+        selected = k
+    }
     val saveStyle = if (canSave) ButtonStyle.Primary else ButtonStyle.Off
     PillionSheet(
         onDismiss,
@@ -153,11 +173,24 @@ fun SavePlaceSheet(initial: Place?, kind: PlaceKind, onDismiss: () -> Unit, onSa
         },
     ) {
         ChipRow {
-            Chip(stringResource(R.string.home), R.drawable.ic_home, selected == PlaceKind.HOME) { selected = PlaceKind.HOME }
-            Chip(stringResource(R.string.work), R.drawable.ic_work, selected == PlaceKind.WORK) { selected = PlaceKind.WORK }
-            Chip(stringResource(R.string.other), R.drawable.ic_map_point, selected == PlaceKind.OTHER) { selected = PlaceKind.OTHER }
+            Chip(stringResource(R.string.home), R.drawable.ic_home, selected == PlaceKind.HOME) { pick(PlaceKind.HOME) }
+            Chip(stringResource(R.string.work), R.drawable.ic_work, selected == PlaceKind.WORK) { pick(PlaceKind.WORK) }
+            Chip(stringResource(R.string.other), R.drawable.ic_map_point, selected == PlaceKind.OTHER) { pick(PlaceKind.OTHER) }
         }
-        FieldPill(query, { query = it }, stringResource(R.string.place_hint), R.drawable.ic_map_point, stringResource(R.string.clear), onDone = save)
+        FieldPill(name, { name = it }, stringResource(R.string.place_name_hint), R.drawable.ic_flag, stringResource(R.string.clear), text = true)
+        FieldPill(
+            link, { link = it }, stringResource(R.string.place_link_hint), R.drawable.ic_map_point, stringResource(R.string.clear), onDone = save,
+            action = stringResource(R.string.paste) to {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                if (pasted.isNotBlank()) {
+                    link = pasted.trim()
+                    val p = PlaceLink.parse(pasted)
+                    if (selected == PlaceKind.OTHER && name.isBlank()) name = p.name.orEmpty()
+                }
+            },
+        )
+        if (parsed.linkOnly) FootNote(stringResource(R.string.place_link_only))
     }
 }
 

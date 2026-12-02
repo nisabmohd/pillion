@@ -24,7 +24,7 @@ enum class PlaceKind { HOME, WORK, OTHER }
 
 /** A place to ride to. [query] is what Google Maps gets: an address, a name, or a Maps link. */
 @Serializable
-data class Place(val kind: PlaceKind, val query: String, val label: String = "") {
+data class Place(val kind: PlaceKind, val query: String, val label: String = "", val link: String = "") {
     val title: String get() = label.ifBlank { query.substringBefore(',').trim() }
     val line: String? get() = query.substringAfter(',', "").trim().ifEmpty { null }
 }

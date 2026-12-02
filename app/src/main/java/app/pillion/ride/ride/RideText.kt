@@ -24,10 +24,14 @@ object RideText {
     }
 
     /** "Right in 350 m" (no road). */
-    fun turnShort(context: Context, nav: NavState, units: Units): String = when (nav.maneuver) {
-        Maneuver.REROUTING, Maneuver.ARRIVED, Maneuver.CANCELLED -> maneuver(context, nav)
+    fun turnShort(context: Context, nav: NavState, units: Units): String = when {
+        nav.maneuver == Maneuver.REROUTING || nav.maneuver == Maneuver.ARRIVED || nav.maneuver == Maneuver.CANCELLED -> maneuver(context, nav)
+        noDistance(nav) -> nav.instruction
         else -> context.getString(R.string.turn_in, maneuver(context, nav), distance(context, nav.distanceM, units))
     }
+
+    /** Maps' first line ("Head toward St Anthony Rd") has no distance: show its own words, not "in 0 m". */
+    private fun noDistance(nav: NavState) = nav.distanceM <= 0 && nav.instruction.isNotBlank()
 
     /** "Linking Rd · arrive 14:32", either part may be missing. */
     fun roadAndEta(context: Context, nav: NavState): String? {
@@ -50,6 +54,7 @@ object RideText {
 
     /** "Right in 350 m · Linking Rd" */
     fun turn(context: Context, nav: NavState, units: Units): String {
+        if (noDistance(nav) && nav.maneuver != Maneuver.ARRIVED && nav.maneuver != Maneuver.REROUTING) return nav.instruction
         val what = maneuver(context, nav)
         val base = when (nav.maneuver) {
             Maneuver.REROUTING, Maneuver.ARRIVED, Maneuver.CANCELLED -> what

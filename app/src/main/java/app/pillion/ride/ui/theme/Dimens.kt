@@ -118,4 +118,5 @@ object Alphas {
     const val Ghost = 0.5f
     const val Disabled = 0.38f
     const val Faded = 0.6f
+    const val ChipFade = 0.82f   // Home place pills fade out from here to the right edge
 }

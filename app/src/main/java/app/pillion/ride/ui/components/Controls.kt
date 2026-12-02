@@ -21,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -168,3 +172,34 @@ fun TextLink(label: String, @DrawableRes icon: Int, onClick: () -> Unit) {
 @Composable
 fun SkipPill(label: String, onClick: () -> Unit) =
     PillionButton(label, onClick, style = ButtonStyle.Tonal, size = ButtonSize.Small)
+
+/**
+ * Home's saved places (docs/PLACES.md): one scrolling line of pills that runs to the screen edges,
+ * fading out on the right so it reads as scrollable.
+ */
+@Composable
+fun ChipScroller(content: @Composable RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier
+            .layout { measurable, c ->
+                // Bleed past the screen padding on both sides.
+                val extra = Dimens.ScreenPadding.roundToPx() * 2
+                val p = measurable.measure(c.copy(minWidth = c.maxWidth + extra, maxWidth = c.maxWidth + extra))
+                layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+            }
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        Alphas.ChipFade to androidx.compose.ui.graphics.Color.Black,
+                        1f to androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = Dimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+    ) { content() }
+}

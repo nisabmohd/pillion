@@ -96,7 +96,7 @@ fun Tile(content: TileContent, inverted: Boolean = false, size: Dp = Dimens.Tile
         when (content) {
             is TileContent.Icon -> PIcon(content.res, iconSize, fg, mirror = content.mirror)
             is TileContent.Number -> Text(content.value.toString(), style = PillionType.number, color = fg)
-            is TileContent.Text -> Text(content.value, style = PillionType.number, color = fg)
+            is TileContent.Text -> Text(content.value, style = PillionType.titleSmall, color = fg)
         }
     }
 }

@@ -175,6 +175,10 @@
     <string name="save_place">Save a place</string>
     <string name="save_place_line">One tap to ride there.</string>
     <string name="place_hint">Search or paste a Maps link</string>
+    <string name="place_name_hint">Name</string>
+    <string name="place_link_hint">Google Maps link</string>
+    <string name="paste">Paste</string>
+    <string name="place_link_only">Paste the whole Share text to start rides in one tap.</string>
     <string name="feedback_title">How’s it riding?</string>
     <string name="feedback_line">Tell me what works and what breaks.</string>
     <string name="feedback_works">It works on my bike</string>

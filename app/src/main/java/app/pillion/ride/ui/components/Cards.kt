@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import app.pillion.ride.ui.theme.Tints
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
@@ -46,6 +48,7 @@ import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.theme.Motion
 import app.pillion.ride.ui.theme.PillionColors
 import app.pillion.ride.ui.theme.PillionType
+import app.pillion.ride.ui.theme.withUnits
 import app.pillion.ride.ui.theme.Shapes
 
 /**
@@ -89,7 +92,7 @@ fun BikeCard(
                     Text(status, style = PillionType.status, color = if (tone != Tone.None) tone.color else PillionColors.Muted)
                     if (lineIcon != null) PIcon(lineIcon, Dimens.ChipIcon, PillionColors.Muted, mirror = mirrorLineIcon)
                     else Text(SEPARATOR, style = PillionType.bodySmall, color = PillionColors.Muted)
-                    Text(line, style = PillionType.bodySmall, color = PillionColors.Muted)
+                    Text(withUnits(line, PillionType.bodySmall), style = PillionType.bodySmall, color = PillionColors.Muted)
                 }
             }
             if (onClick != null) PIcon(R.drawable.ic_chevron_right, Dimens.SmallIcon, PillionColors.Muted)
@@ -208,11 +211,16 @@ data class RadarItem(val key: String, val name: String, val onClick: () -> Unit)
 fun Radar(@DrawableRes icon: Int, bikes: List<RadarItem> = emptyList()) {
     val pulse = rememberInfiniteTransition(label = "radar")
     val t by pulse.animateFloat(0f, 1f, Motion.radar, label = "t")
-    Box(Modifier.fillMaxWidth().height(Dimens.RadarBox), contentAlignment = Alignment.Center) {
+    // Scale the whole radar to the screen: rings stay circles and the bikes stay on their rings
+    // on narrow phones (fixed 370 dp rings were squeezed into ovals, 2026-12-02).
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().height(Dimens.RadarBox), contentAlignment = Alignment.Center,
+    ) {
+        val scale = (minOf(maxWidth, maxHeight) / Dimens.RadarBox).coerceAtMost(1f)
         Dimens.Radar.forEachIndexed { i, size ->
             val alpha = Alphas.Radar[i]
             Box(
-                Modifier.size(size).graphicsLayer {
+                Modifier.requiredSize(size * scale).graphicsLayer {
                     val s = 1f + t * 0.06f
                     scaleX = s; scaleY = s
                     this.alpha = 1f - t * 0.5f
@@ -223,7 +231,7 @@ fun Radar(@DrawableRes icon: Int, bikes: List<RadarItem> = emptyList()) {
         Tile(TileContent.Icon(icon), inverted = true, size = Dimens.HeroTile, iconSize = Dimens.HeroIcon)
         bikes.take(Dimens.RadarSpots.size).forEachIndexed { i, bike ->
             val (x, y) = Dimens.RadarSpots[i]
-            Box(Modifier.offset(x, y)) { RadarBike(bike.name, strongest = i == 0, onClick = bike.onClick) }
+            Box(Modifier.offset(x * scale, y * scale)) { RadarBike(bike.name, strongest = i == 0, onClick = bike.onClick) }
         }
     }
 }
@@ -254,6 +262,9 @@ fun FieldPill(
     @DrawableRes icon: Int,
     clearDescription: String? = null,
     onDone: () -> Unit = {},
+    /** Small tonal pill at the end while the field is empty (Paste). */
+    action: Pair<String, () -> Unit>? = null,
+    text: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dimens.Search - Dimens.InlineGap).clip(Shapes.Field)
@@ -269,10 +280,13 @@ fun FieldPill(
                 value, onChange, singleLine = true,
                 textStyle = PillionType.body.copy(color = PillionColors.OnSurface),
                 cursorBrush = SolidColor(PillionColors.OnSurface),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = if (text) KeyboardType.Text else KeyboardType.Uri, imeAction = ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+        if (value.isEmpty() && action != null) {
+            PillionButton(action.first, action.second, style = ButtonStyle.Tonal, size = ButtonSize.Small)
         }
         if (value.isNotEmpty() && clearDescription != null) {
             Box(
@@ -328,7 +342,7 @@ fun ConsolePreview(distance: String, road: String?) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
             PIcon(R.drawable.ic_forward, Dimens.SearchIcon)
-            Text(distance, style = PillionType.stat, color = PillionColors.OnSurface)
+            Text(distance, style = PillionType.numberLarge, color = PillionColors.OnSurface)
         }
         if (road != null) Text(road.uppercase(), style = PillionType.label, color = PillionColors.Muted)
     }
@@ -392,7 +406,11 @@ fun DisabledArea(disabled: Boolean, content: @Composable () -> Unit) {
     Box(
         Modifier.alpha(Tints.Disabled).semantics { disabled() }.pointerInput(Unit) {
             awaitPointerEventScope {
-                while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                // Eat only the finger-up, so taps never reach the controls but drags still scroll the page.
+                while (true) {
+                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes
+                        .forEach { if (it.changedToUp()) it.consume() }
+                }
             }
         },
     ) { content() }
