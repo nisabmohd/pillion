@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three log lines and a "recording" dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M33,39h42v6h-42z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M33,51h30v6h-30z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M33,63h22v6h-22z" />
+    <path android:fillColor="#30D158" android:pathData="M69,66m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>

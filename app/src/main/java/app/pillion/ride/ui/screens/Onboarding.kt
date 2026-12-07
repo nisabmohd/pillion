@@ -24,7 +24,10 @@ import app.pillion.ride.system.SystemPages
 import app.pillion.ride.ui.components.BlockGap
 import app.pillion.ride.ui.components.ButtonPair
 import app.pillion.ride.ui.components.ButtonStyle
+import app.pillion.ride.ui.components.ConsoleMirror
+import app.pillion.ride.ui.components.FlowLine
 import app.pillion.ride.ui.components.FootNote
+import app.pillion.ride.ui.components.MirrorContent
 import app.pillion.ride.ui.components.HeroText
 import app.pillion.ride.ui.components.LogoTitle
 import app.pillion.ride.ui.components.PageHead
@@ -51,6 +54,16 @@ fun WelcomeScreen(onStart: () -> Unit) {
         LogoTitle(stringResource(R.string.app_name))
         BlockGap(Dimens.TopGap)
         HeroText(stringResource(R.string.welcome_title), stringResource(R.string.welcome_line))
+        BlockGap(Dimens.TopGap)
+        // ConsoleMirror (01): what you'll get. A sample turn, not live data.
+        val (number, unit) = splitUnit(stringResource(R.string.test_distance))
+        ConsoleMirror(
+            MirrorContent.Turn(
+                R.drawable.ic_forward, false, number, unit,
+                stringResource(R.string.welcome_sample_road), stringResource(R.string.welcome_sample_eta),
+            ),
+        )
+        FlowLine(listOf(stringResource(R.string.google_maps), stringResource(R.string.app_name), stringResource(R.string.welcome_flow_console)))
     }
 }
 

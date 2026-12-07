@@ -22,12 +22,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -78,10 +76,21 @@ class Ride(private val app: Context, private val settings: Settings, private val
     private val _toasts = MutableSharedFlow<Toast>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val toasts: SharedFlow<Toast> = _toasts.asSharedFlow()
 
+    /** True while a Pillion screen is in front (activity onStart/onStop). RideService uses it (B4). */
+    val appOpen = MutableStateFlow(false)
+    private var openScreens = 0
+
+    /** Call from every activity's onStart / onStop (Main and the dev Console lab). */
+    fun screenStarted() { appOpen.value = ++openScreens > 0 }
+    fun screenStopped() { openScreens = (openScreens - 1).coerceAtLeast(0); appOpen.value = openScreens > 0 }
+
+    /** Console lab (dev) has the bike: Ride lets go so there's only ever one link (BUGS.md B2). */
+    val heldByLab = MutableStateFlow(false)
+
     private val bluetoothOn = MutableStateFlow(scanner.isBluetoothOn)
     private val retry = MutableStateFlow(0)
     private var stoppedThisRide = false
-    private var holdNavUntil = 0L
+    private var mapsGoneJob: Job? = null
     private var jobs = emptyList<Job>()
     private var waitingJob: Job? = null
     private var running = false
@@ -131,12 +140,13 @@ class Ride(private val app: Context, private val settings: Settings, private val
     // ---------------------------------------------------------------- connection
 
     private suspend fun connectLoop() {
-        combine(settings.state.map { it.bike }.distinctUntilChanged(), bluetoothOn, retry) { bike, on, _ -> bike to on }
-            .collectLatest { (bike, on) ->
+        combine(settings.state.map { it.bike }.distinctUntilChanged(), bluetoothOn, retry, heldByLab) { bike, on, _, lab -> Triple(bike, on, lab) }
+            .collectLatest { (bike, on, lab) ->
                 link.disconnect()
                 when {
                     bike == null -> _connection.value = Connection.NoBike
-                    !on -> _connection.value = Connection.BluetoothOff
+                    lab -> _connection.value = Connection.Offline
+                    !on && bike.address != FAKE_ADDRESS -> _connection.value = Connection.BluetoothOff
                     else -> keepConnected(bike.address)
                 }
             }
@@ -153,21 +163,26 @@ class Ride(private val app: Context, private val settings: Settings, private val
         while (currentCoroutineContextActive()) {
             _connection.value = if (first) Connection.Connecting else Connection.Offline
             val device = scanner.device(address) ?: return
-            link.connect(device)
+            // After a drop, let Android connect when the bike is back (works with the screen off,
+            // no scan: BUGS.md B3). Wait as long as it takes for the link to come up.
+            link.connect(device, autoConnect = !first)
+            if (!first) {
+                link.state.first { it is ConsoleLink.State.Handshaking || it is ConsoleLink.State.Disconnected }
+            }
             val result = withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
                 link.state.first { it is ConsoleLink.State.Ready || it is ConsoleLink.State.Disconnected }
             }
             if (result is ConsoleLink.State.Ready) {
                 _connection.value = Connection.Connected
-                // Hero waits 10 s after a reconnect before pushing the turn again.
-                if (!first) holdNavUntil = System.currentTimeMillis() + RECONNECT_HOLD_MS
+                // Push the current turn right away (Hero's frames came back ~1 s after a reconnect).
+                if (!first) _nav.value?.let { if (_phase.value is Phase.Live) sendNav(it) }
                 link.state.first { it !is ConsoleLink.State.Ready }
+            } else {
+                delay(RETRY_MS) // failed fast (e.g. 133): don't spin
             }
             link.disconnect()
             first = false
             _connection.value = Connection.Offline
-            // Wait for the bike to come back in range (MAC-filtered scan), then try again.
-            scanner.scanFor(address).catch { delay(SCAN_RETRY_MS) }.firstOrNull()
         }
     }
 
@@ -178,6 +193,7 @@ class Ride(private val app: Context, private val settings: Settings, private val
     /** A Google Maps navigation notification was posted or updated. */
     fun onMapsNav(state: NavState) {
         if (stoppedThisRide) return
+        mapsGoneJob?.cancel() // Maps came back within the grace period: carry on, no gap
         val previous = _nav.value
         _nav.value = state
         when {
@@ -195,6 +211,7 @@ class Ride(private val app: Context, private val settings: Settings, private val
 
     /** Google Maps' navigation notification went away: arrived or stopped. */
     fun onMapsGone() {
+        mapsGoneJob?.cancel()
         val last = _nav.value
         val wasStopped = stoppedThisRide
         stoppedThisRide = false
@@ -206,14 +223,21 @@ class Ride(private val app: Context, private val settings: Settings, private val
         if (last?.maneuver == Maneuver.ARRIVED || nearEnd) {
             finishRide()
         } else {
-            _nav.value = null
-            _phase.value = Phase.Idle
-            repeat(2) { link.send(NavState.Cancelled.frame(flavor), "nav") }
+            // Maps can drop and re-post its notification (reroute, Maps restarted). Keep sending the
+            // last turn for a while so the console doesn't blank; end only if Maps stays gone.
+            mapsGoneJob = scope.launch {
+                delay(MAPS_GONE_GRACE_MS)
+                if (_phase.value !is Phase.Live) return@launch
+                _nav.value = null
+                _phase.value = Phase.Idle
+                repeat(2) { link.send(NavState.Cancelled.frame(flavor), "nav") }
+            }
         }
     }
 
     /** Stop sending this ride (bubble / notification Stop). Maps keeps navigating on its own. */
     fun stopRide() {
+        mapsGoneJob?.cancel()
         if (_nav.value != null) stoppedThisRide = true
         _nav.value = null
         _phase.value = Phase.Idle
@@ -233,6 +257,7 @@ class Ride(private val app: Context, private val settings: Settings, private val
     }
 
     private fun finishRide() {
+        mapsGoneJob?.cancel()
         val live = _phase.value as? Phase.Live
         val arrived = NavState(Maneuver.ARRIVED, eta = _nav.value?.eta)
         repeat(3) { link.send(arrived.frame(flavor), "nav") }
@@ -261,7 +286,6 @@ class Ride(private val app: Context, private val settings: Settings, private val
     }
 
     private fun sendNav(state: NavState) {
-        if (System.currentTimeMillis() < holdNavUntil) return
         link.send(state.frame(flavor), "nav")
     }
 
@@ -322,8 +346,8 @@ class Ride(private val app: Context, private val settings: Settings, private val
     companion object {
         const val NAV_REPEAT_MS = 800L
         private const val CONNECT_TIMEOUT_MS = 20_000L
-        private const val RECONNECT_HOLD_MS = 10_000L
-        private const val SCAN_RETRY_MS = 5_000L
+        private const val MAPS_GONE_GRACE_MS = 20_000L
+        private const val RETRY_MS = 5_000L
         private const val WAITING_MS = 5 * 60_000L
         private const val DONE_MS = 10_000L // "Ride done" notification, then back to connected
         private const val ARRIVAL_M = 100

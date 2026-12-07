@@ -20,7 +20,6 @@ import app.pillion.ride.data.Place
 import app.pillion.ride.data.PlaceKind
 import app.pillion.ride.data.Settings
 import app.pillion.ride.ride.Ride
-import app.pillion.ride.ride.RideText
 import app.pillion.ride.system.Links
 import app.pillion.ride.system.Maps
 import app.pillion.ride.system.Perms
@@ -28,8 +27,8 @@ import app.pillion.ride.system.SystemPages
 import app.pillion.ride.ui.components.Banner
 import app.pillion.ride.ui.components.BikeCard
 import app.pillion.ride.ui.components.BlockGap
-import app.pillion.ride.ui.components.CenterNote
 import app.pillion.ride.ui.components.Chip
+import app.pillion.ride.ui.components.ConsoleMirror
 import app.pillion.ride.ui.components.ChipScroller
 import app.pillion.ride.ui.components.RoadEmpty
 import app.pillion.ride.ui.components.DisabledArea
@@ -49,6 +48,7 @@ sealed interface OpenSheet {
     data object Bike : OpenSheet
     data object ConsoleType : OpenSheet
     data object Forget : OpenSheet
+    data object Rename : OpenSheet
     data class SavePlace(val place: Place?, val kind: PlaceKind) : OpenSheet
     data object Feedback : OpenSheet
     data object MapsMissing : OpenSheet
@@ -111,7 +111,6 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit, onConsoleTest: () -> 
                 actionDescription = stringResource(R.string.settings), onAction = onSettings,
             )
         },
-        bottom = if (disabled) null else ({ CenterNote(stringResource(R.string.or_start_in_maps)) }),
     ) {
         BlockGap()
         if (connection == Ride.Connection.BluetoothOff) {
@@ -131,9 +130,7 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit, onConsoleTest: () -> 
                 )
                 riding && turn != null -> BikeCard(
                     name = bikeName, status = stringResource(R.string.status_live), live = true,
-                    line = RideText.turnShort(context, turn, settings.units),
-                    lineIcon = R.drawable.ic_forward, mirrorLineIcon = RideText.isLeft(turn),
-                    onClick = { sheet = OpenSheet.Bike },
+                    line = stringResource(R.string.sending_turns), onClick = { sheet = OpenSheet.Bike },
                 )
                 connected -> BikeCard(
                     name = bikeName, status = stringResource(R.string.status_connected), live = true,
@@ -186,6 +183,16 @@ fun HomeScreen(onSettings: () -> Unit, onPair: () -> Unit, onConsoleTest: () -> 
                 Chip(stringResource(R.string.add), R.drawable.ic_add) { sheet = OpenSheet.SavePlace(null, PlaceKind.OTHER) }
             }
         } }
+        if (bike != null) {
+            // ConsoleMirror (10, 16): what the bike shows, from the same state the sender uses.
+            val live = connection == Ride.Connection.Connected && phase is Ride.Phase.Live && nav != null
+            DisabledArea(disabled) {
+                Column {
+                    SectionHeader(stringResource(if (live) R.string.on_your_console_now else R.string.on_your_console))
+                    ConsoleMirror(nav?.takeIf { live }?.let { mirrorTurn(context, it, settings.units) } ?: mirrorReady(context))
+                }
+            }
+        }
         when {
             bike == null -> Unit // 15: no Recent without a bike
             settings.recent.isEmpty() -> if (!disabled) {
@@ -227,9 +234,8 @@ fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit, onC
             flavor = settings.flavor,
             onDismiss = close,
             onTestTurn = { c.ride.sendTestTurn(); close() },
-            onReconnect = { c.ride.reconnect(); close() },
             onConsoleType = { set(OpenSheet.ConsoleType) },
-            onSwitch = { close(); onPair() },
+            onRename = { set(OpenSheet.Rename) },
             onForget = { set(OpenSheet.Forget) },
             connected = connection == Ride.Connection.Connected,
         )
@@ -239,6 +245,10 @@ fun Sheets(sheet: OpenSheet?, set: (OpenSheet?) -> Unit, onPair: () -> Unit, onC
             onRunTest = { close(); onConsoleTest() },
             canTest = connection == Ride.Connection.Connected,
         )
+        OpenSheet.Rename -> RenameBikeSheet(bikeName, close) { name ->
+            settings.bike?.let { b -> scope.launch { c.settings.setBike(b.copy(name = name)) } }
+            close()
+        }
         OpenSheet.Forget -> ForgetSheet(bikeName, close) {
             scope.launch { c.settings.setBike(null) }
             close()

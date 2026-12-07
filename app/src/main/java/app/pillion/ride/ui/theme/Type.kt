@@ -67,7 +67,8 @@ object PillionType {
     // Rajdhani: numbers with units
     val number = n(18, 22)
     val numberSmall = n(16, 20)
-    val numberLarge = n(40, 44)    // console test preview
+    val numberLarge = n(40, 44)    // ConsoleMirror distance
+    val numberMedium = n(30, 34)   // ConsoleMirror "READY"
     val stat = n(22, 28)
 }
 

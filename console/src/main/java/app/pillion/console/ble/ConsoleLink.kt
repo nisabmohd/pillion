@@ -64,14 +64,19 @@ class ConsoleLink(context: Context) {
     private var mtu = 23
     private var userClosed = false
     private var eventsSinceGrant = 0
+    private val handshakeFallback = Runnable { val g = gatt; if (g != null && rxData != null) { log("handshake slow, ready anyway"); markReady(g) } }
 
-    fun connect(device: BluetoothDevice) {
+    /**
+     * [autoConnect] = true lets Android connect whenever the bike shows up again, with no scan and
+     * with the screen off (BUGS.md B3). Use it after a drop; the first connect stays direct.
+     */
+    fun connect(device: BluetoothDevice, autoConnect: Boolean = false) {
         _state.value = State.Connecting(device.address) // now, so callers never see a stale state
         handler.post {
             closeGatt()
             userClosed = false
-            log("connect ${device.address} bonded=${device.bondState == BluetoothDevice.BOND_BONDED}")
-            gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
+            log("connect ${device.address} bonded=${device.bondState == BluetoothDevice.BOND_BONDED} auto=$autoConnect")
+            gatt = device.connectGatt(appContext, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
         }
     }
 
@@ -90,7 +95,7 @@ class ConsoleLink(context: Context) {
     fun send(frame: ByteArray, key: String? = null): Boolean {
         if (_state.value !is State.Ready) return false
         require(frame.size <= HeroProtocol.MAX_FRAME) { "frame too long: ${frame.size}" }
-        queue.enqueue("write ${key ?: "frame"}", key) {
+        queue.enqueue("write ${key ?: "frame"}", GattQueue.Kind.WRITE, key) {
             val c = rxData ?: return@enqueue false
             log("→ ${HeroProtocol.hex(frame)}")
             write(c, frame, c.preferredWriteType())
@@ -139,30 +144,34 @@ class ConsoleLink(context: Context) {
             layout = l
             log("service ${l.label}, rx props=0x%02X".format(rxData!!.properties))
 
-            queue.enqueue("mtu") { g.requestMtu(ConsoleGatt.MTU) }
-            queue.enqueue("indicate tx credits") { subscribe(g, txCredits, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) }
-            queue.enqueue("notify tx data") { subscribe(g, txData, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) }
-            queue.enqueue("grant credits") {
+            queue.enqueue("mtu", GattQueue.Kind.MTU) { g.requestMtu(ConsoleGatt.MTU) }
+            queue.enqueue("indicate tx credits", GattQueue.Kind.DESCRIPTOR) { subscribe(g, txCredits, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) }
+            queue.enqueue("notify tx data", GattQueue.Kind.DESCRIPTOR) { subscribe(g, txData, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) }
+            queue.enqueue("grant credits", GattQueue.Kind.WRITE) {
                 eventsSinceGrant = 0
                 write(rxCredits!!, byteArrayOf(ConsoleGatt.INITIAL_CREDITS.toByte()), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
             }
+            // The Hero app writes frames whether or not the handshake finished. If ours stalls
+            // (late MTU answer, a refused step), don't sit there until Ride gives up and redials.
+            handler.removeCallbacks(handshakeFallback)
+            handler.postDelayed(handshakeFallback, HANDSHAKE_FALLBACK_MS)
         }
 
         override fun onMtuChanged(g: BluetoothGatt, newMtu: Int, status: Int) = post {
             if (status == BluetoothGatt.GATT_SUCCESS) mtu = newMtu
             log("mtu $newMtu status=$status")
-            queue.done()
+            queue.done(GattQueue.Kind.MTU)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) = post {
             log("cccd ${short(d.characteristic.uuid.toString())} status=$status")
-            queue.done()
+            queue.done(GattQueue.Kind.DESCRIPTOR)
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = post {
             if (status != BluetoothGatt.GATT_SUCCESS) log("write ${short(c.uuid.toString())} status=$status")
             if (c.uuid == layout?.rxCredits) markReady(g)
-            queue.done()
+            queue.done(GattQueue.Kind.WRITE)
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) =
@@ -186,14 +195,16 @@ class ConsoleLink(context: Context) {
             l.txData -> {
                 val event = HeroProtocol.parseConsoleEvent(value)
                 log("← ${HeroProtocol.hex(value)} $event")
-                if (event == ConsoleEvent.Ready) markReady(g)
+                // Any notification means the console is talking to us: the status frame
+                // `0A 41 00 32 65 0A` arrives every ~0.6 s (protocol/hero-ride-2026-12-07.md).
+                markReady(g)
                 _events.tryEmit(event)
                 // Hero grants 10 credits once and never again (open question 4). TIO expects the
                 // receiver to hand credits back, so we top up; harmless if the console ignores them.
                 if (++eventsSinceGrant >= ConsoleGatt.INITIAL_CREDITS / 2) {
                     val grant = eventsSinceGrant
                     eventsSinceGrant = 0
-                    queue.enqueue("regrant credits") {
+                    queue.enqueue("regrant credits", GattQueue.Kind.WRITE) {
                         rxCredits?.let { write(it, byteArrayOf(grant.toByte()), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) } ?: false
                     }
                 }
@@ -203,6 +214,7 @@ class ConsoleLink(context: Context) {
 
     private fun markReady(g: BluetoothGatt) {
         if (_state.value is State.Ready) return
+        handler.removeCallbacks(handshakeFallback)
         val l = layout ?: return
         val noResponse = rxData?.preferredWriteType() == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         _state.value = State.Ready(g.device.address, g.device.name, l.label, mtu, noResponse)
@@ -217,6 +229,7 @@ class ConsoleLink(context: Context) {
     }
 
     private fun closeGatt() {
+        handler.removeCallbacks(handshakeFallback)
         queue.clear()
         gatt?.let { runCatching { it.disconnect() }; runCatching { it.close() } }
         gatt = null
@@ -270,6 +283,10 @@ class ConsoleLink(context: Context) {
     }
 
     private fun short(uuid: String) = uuid.take(8)
+
+    private companion object {
+        const val HANDSHAKE_FALLBACK_MS = 6_000L
+    }
 
     private fun gattStatus(status: Int) = when (status) {
         0 -> "Disconnected"

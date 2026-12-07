@@ -23,7 +23,7 @@ ICONS = {
     "forward": f"forward-{D}", "flag": f"flag-{D}", "gps": f"gps-{D}", "letter": f"letter-{D}", "like": f"like-{D}",
     "bug": f"bug-{D}", "hand_heart": f"hand-heart-{D}", "cup": f"cup-hot-{D}", "heart": f"heart-{D}",
     "star": f"star-{D}", "code": f"code-{D}", "info": f"info-circle-{D}", "close": f"close-circle-{D}",
-    "check": f"check-circle-{D}", "routing": f"routing-2-{D}",
+    "check": f"check-circle-{D}", "routing": f"routing-2-{D}", "pen": f"pen-2-{D}",
     "chevron_left": "alt-arrow-left-linear", "chevron_right": "alt-arrow-right-linear",
 }
 

@@ -24,4 +24,4 @@ Buy me a coffee · GitHub Sponsors · Star this repo.
 Single-module Android app (Kotlin, Compose). Build with `./gradlew :app:assembleFossDebug` (`foss` = public app, `dev` = same + console bench).
 Issues and pull requests are welcome.
 
-Licence: GPL-3.0. Fonts: Racing Sans One, JetBrains Mono (OFL). Icons: Solar by 480 Design (CC BY 4.0).
+Licence: GPL-3.0. Fonts: Racing Sans One, Inter, Rajdhani (OFL). Icons: Solar by 480 Design (CC BY 4.0).

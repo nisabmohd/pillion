@@ -116,7 +116,7 @@ fun PairScreen(onBack: () -> Unit, onPaired: () -> Unit, onSkip: () -> Unit, onF
     fun pick(f: ConsoleScanner.Found) {
         scope.launch {
             val settings = context.container.settings
-            settings.setBike(Bike(f.address, f.name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.your_bike)))
+            settings.setBike(Bike(f.address, f.name?.takeIf { it.isNotBlank() && !Bike.isConsoleCode(it) } ?: context.getString(R.string.your_bike)))
             settings.setOnboarded()
             settings.state.first { it.bike?.address == f.address } // saved before the service reads it
             RideService.start(context)

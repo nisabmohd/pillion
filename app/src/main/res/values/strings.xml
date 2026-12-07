@@ -316,4 +316,31 @@
     <string name="notif_turn_key">Turn the key on</string>
     <string name="arrive_at">arrive %1$s</string>
     <string name="ride_done_line">%1$s · %2$s</string>
+
+    <!-- Dec 2026 design pass: ConsoleMirror, simpler Settings, rename, Test my bike -->
+    <string name="on_your_console">On your console</string>
+    <string name="on_your_console_now">On your console now</string>
+    <string name="mirror_ready">READY</string>
+    <string name="mirror_ready_line">Start a route in Google Maps</string>
+    <string name="sending_turns">Sending turns</string>
+    <string name="welcome_flow_console">Your console</string>
+    <string name="about_row_line">Feedback, support, version</string>
+    <string name="alerts_intro">What your console shows besides turns.</string>
+    <string name="alert_calls">Calls</string>
+    <string name="alert_calls_line">Caller name and missed calls</string>
+    <string name="rename">Rename</string>
+    <string name="rename_title">Rename bike</string>
+    <string name="rename_line">Only changes the name in Pillion.</string>
+    <string name="rename_hint">Some consoles show a code. Call it anything.</string>
+    <string name="rename_field">Bike name</string>
+    <string name="clear_text">Clear</string>
+    <string name="lab_title">Test my bike</string>
+    <string name="lab_line">We sent a right turn. Check your console.</string>
+    <string name="advanced">Advanced</string>
+    <string name="handoff_title">Now in Google Maps</string>
+    <string name="handoff_1">Search where you’re going</string>
+    <string name="handoff_2">Pick two-wheeler</string>
+    <string name="handoff_3">Tap Start. Pillion does the rest</string>
+    <string name="welcome_sample_road">Linking Rd</string>
+    <string name="welcome_sample_eta">14:32</string>
 </resources>

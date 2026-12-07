@@ -20,7 +20,7 @@ import app.pillion.ride.ui.components.Banner
 import app.pillion.ride.ui.components.BlockGap
 import app.pillion.ride.ui.components.ButtonPair
 import app.pillion.ride.ui.components.ButtonStyle
-import app.pillion.ride.ui.components.ConsolePreview
+import app.pillion.ride.ui.components.ConsoleMirror
 import app.pillion.ride.ui.components.PageHead
 import app.pillion.ride.ui.components.PillionScreen
 import app.pillion.ride.ui.components.PillionTopBar
@@ -38,8 +38,17 @@ import kotlinx.coroutines.launch
  * Turns only) every 800 ms until the rider says it showed. Optional: skip while not connected.
  */
 @Composable
-fun ConsoleTestScreen(onBack: () -> Unit, onDone: () -> Unit, onFeedback: () -> Unit) {
-    val c = LocalContext.current.container
+fun ConsoleTestScreen(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onFeedback: () -> Unit,
+    /** Test my bike (43) reuses this screen with its own title, first line and an Advanced pill. */
+    title: String? = null,
+    firstLine: String? = null,
+    topAction: (@Composable () -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val c = context.container
     val settings by c.settings.state.collectAsStateWithLifecycle()
     val connection by c.ride.connection.collectAsStateWithLifecycle()
     val connected = connection == Ride.Connection.Connected
@@ -94,7 +103,7 @@ fun ConsoleTestScreen(onBack: () -> Unit, onDone: () -> Unit, onFeedback: () -> 
             else -> R.string.test_line_second
         }
         PillionScreen(
-            topBar = { PillionTopBar(onBack = onBack) },
+            topBar = { PillionTopBar(onBack = onBack, trailing = topAction) },
             bottom = {
                 if (connected) {
                     TextLink(stringResource(R.string.test_again_send), R.drawable.ic_refresh) { c.ride.startConsoleTest(type) }
@@ -120,13 +129,13 @@ fun ConsoleTestScreen(onBack: () -> Unit, onDone: () -> Unit, onFeedback: () -> 
                     stringResource(R.string.reconnect),
                 ) { c.ride.reconnect() }
             }
-            PageHead(stringResource(R.string.test_title), stringResource(line))
+            PageHead(title ?: stringResource(R.string.test_title), if (step == 0 && firstLine != null) firstLine else stringResource(line))
             StepBar(
                 stringResource(R.string.test_step, step + 1, ConsoleTestOrder.size, stringResource(type.labelRes)),
                 ConsoleTestOrder.size, step,
             )
             SectionHeader(stringResource(R.string.test_should_see))
-            ConsolePreview(stringResource(R.string.test_distance), if (type.isRich) stringResource(R.string.test_road) else null)
+            ConsoleMirror(mirrorTest(context, withRoad = type.isRich))
             BlockGap()
         }
     }

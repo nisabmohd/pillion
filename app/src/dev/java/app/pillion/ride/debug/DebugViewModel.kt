@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Console lab (43, dev build only). Its own [ConsoleLink] to the saved bike (Pillion's own link is
- * stopped while the lab is open), every frame through the real [HeroProtocol] encoders and GattQueue.
+ * released while the lab is open: Ride.heldByLab), every frame through the real [HeroProtocol] encoders and GattQueue.
  */
 class DebugViewModel(app: Application) : AndroidViewModel(app) {
 

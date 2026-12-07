@@ -8,6 +8,11 @@ import android.provider.Settings as SystemSettings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import app.pillion.ride.ui.components.MapsHandoffCard
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import android.view.WindowManager
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -67,11 +72,12 @@ class BubbleOverlay(private val context: Context, private val ride: Ride, privat
 
     private fun allowed() = settings.state.value.bubble && SystemSettings.canDrawOverlays(context)
 
-    fun update(connection: Ride.Connection, phase: Ride.Phase, nav: NavState?) {
+    /** [appOpen]: Pillion is in front and already shows the ride, so no bubble over it. */
+    fun update(connection: Ride.Connection, phase: Ride.Phase, nav: NavState?, appOpen: Boolean) {
         live = phase is Ride.Phase.Live
         disconnected = live && connection != Ride.Connection.Connected
         if (nav != null) lastSent = RideText.turn(context, nav, settings.state.value.units)
-        if (live && allowed()) showBubble() else removeBubble()
+        if (live && !appOpen && allowed()) showBubble() else removeBubble()
     }
 
     fun toast(t: Ride.Toast) {
@@ -191,15 +197,36 @@ class BubbleOverlay(private val context: Context, private val ride: Ride, privat
 
     private fun showToast() {
         if (toastView != null) return
+        val waiting = toast == Ride.Toast.Waiting
         val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = (context.resources.displayMetrics.density * TOAST_BOTTOM_DP).toInt()
+            // 20: the hand-off card + waiting bar sit near the bottom; other toasts above Maps' ETA bar.
+            val dp = if (waiting) WAITING_BOTTOM_DP else TOAST_BOTTOM_DP
+            y = (context.resources.displayMetrics.density * dp).toInt()
+            if (waiting) width = WindowManager.LayoutParams.MATCH_PARENT
         }
         val view = composeView {
             PillionTheme {
                 val bike = ride.bikeName ?: stringResource(R.string.your_bike)
                 when (toast) {
-                    Ride.Toast.Waiting -> MapToast(R.drawable.ic_logo_mark, stringResource(R.string.toast_waiting), live = true, logo = true)
+                    Ride.Toast.Waiting -> Column(
+                        Modifier.padding(horizontal = Dimens.BlockGap),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+                    ) {
+                        // The card sits over Maps' own buttons (Start). Show it briefly, then only the bar.
+                        var card by remember { mutableStateOf(true) }
+                        LaunchedEffect(Unit) {
+                            delay(HANDOFF_CARD_MS)
+                            card = false
+                        }
+                        if (card) {
+                            MapsHandoffCard(
+                                stringResource(R.string.handoff_title),
+                                listOf(stringResource(R.string.handoff_1), stringResource(R.string.handoff_2), stringResource(R.string.handoff_3)),
+                            )
+                        }
+                        MapToast(R.drawable.ic_logo_mark, stringResource(R.string.toast_waiting), live = true, logo = true, wide = true)
+                    }
                     Ride.Toast.Live -> MapToast(R.drawable.ic_bluetooth, stringResource(R.string.toast_live, bike))
                     Ride.Toast.Rerouting -> MapToast(R.drawable.ic_refresh, stringResource(R.string.toast_rerouting))
                     is Ride.Toast.Done -> MapToast(
@@ -257,7 +284,9 @@ class BubbleOverlay(private val context: Context, private val ride: Ride, privat
     private companion object {
         const val START_Y = 0.42f
         const val BUBBLE_WINDOW_DP = 76 // Bubble 60 + 8 edge each side (Dimens.Bubble, BubbleEdge)
-        const val TOAST_BOTTOM_DP = 40
+        const val TOAST_BOTTOM_DP = 100 // Dimens.ToastBottom: above Google Maps' ETA bar
+        const val WAITING_BOTTOM_DP = 24
+        const val HANDOFF_CARD_MS = 8_000L
         const val SHORT_MS = 3_500L
         const val DONE_MS = 6_000L
         const val WAITING_MS = 60_000L

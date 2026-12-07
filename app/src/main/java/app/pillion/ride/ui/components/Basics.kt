@@ -274,3 +274,30 @@ fun Faded(content: @Composable () -> Unit) {
 /** Provides sheet colours to everything inside. */
 @Composable
 fun InSheet(content: @Composable () -> Unit) = CompositionLocalProvider(LocalInSheet provides true, content = content)
+
+/** "Google Maps › Pillion › Your console": muted parts with small chevrons, centred, wraps on big fonts. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FlowLine(parts: List<String>) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(vertical = Dimens.InlineGap),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        parts.forEachIndexed { i, part ->
+            if (i > 0) PIcon(R.drawable.ic_chevron_right, Dimens.ChipIcon, PillionColors.Muted)
+            Text(part, style = PillionType.bodySmall, color = PillionColors.Muted)
+        }
+    }
+}
+
+/** Small grey tag in a top bar ("DEBUG" on 44): muted label on a Surface2 pill. */
+@Composable
+fun Tag(label: String) {
+    Text(
+        label, style = PillionType.label, color = PillionColors.Muted,
+        modifier = Modifier.clip(Shapes.Pill).background(PillionColors.Surface2)
+            .padding(horizontal = Dimens.ChipLead, vertical = Dimens.SmallGap),
+    )
+}
+

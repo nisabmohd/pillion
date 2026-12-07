@@ -83,16 +83,41 @@ fun BubbleCard(
 
 /** 48 pill over Google Maps: icon + one line, bottom centre. */
 @Composable
-fun MapToast(@DrawableRes icon: Int, text: String, live: Boolean = false, logo: Boolean = false) {
+fun MapToast(@DrawableRes icon: Int, text: String, live: Boolean = false, logo: Boolean = false, wide: Boolean = false) {
     Row(
-        Modifier.heightIn(min = Dimens.Toast).shadow(Dimens.BubbleShadow, Shapes.Pill).clip(Shapes.Pill)
+        (if (wide) Modifier.fillMaxWidth() else Modifier).heightIn(min = Dimens.Toast).shadow(Dimens.BubbleShadow, Shapes.Pill).clip(Shapes.Pill)
             .background(PillionColors.Surface1).border(Dimens.Hairline, PillionColors.Surface3, Shapes.Pill)
             .padding(start = if (logo) Dimens.InlineGap else Dimens.CardPadding, end = Dimens.CardPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
     ) {
         if (logo) Tile(TileContent.Icon(R.drawable.ic_logo_mark), iconSize = Dimens.TileLogo) else PIcon(icon, Dimens.SmallIcon)
-        Text(withUnits(text, PillionType.titleSmall), style = PillionType.titleSmall, color = PillionColors.OnSurface)
-        if (live) Box(Modifier.size(Dimens.Dot).clip(Shapes.Circle).background(PillionColors.OnSurface))
+        Text(
+            withUnits(text, PillionType.titleSmall), style = PillionType.titleSmall, color = PillionColors.OnSurface,
+            modifier = if (wide) Modifier.weight(1f) else Modifier,
+        )
+        if (live) Box(Modifier.size(Dimens.Dot).clip(Shapes.Circle).background(PillionColors.Ok))
     }
 }
+
+/** 20: "Now in Google Maps" card over Maps with three numbered steps. Shown with the waiting toast. */
+@Composable
+fun MapsHandoffCard(title: String, steps: List<String>) {
+    Column(
+        Modifier.fillMaxWidth().shadow(Dimens.BubbleShadow, Shapes.Surface).clip(Shapes.Surface)
+            .background(PillionColors.Surface1).border(Dimens.Hairline, PillionColors.Surface3, Shapes.Surface)
+            .padding(Dimens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+    ) {
+        Text(title, style = PillionType.title, color = PillionColors.OnSurface)
+        steps.forEachIndexed { i, step ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+                Box(Modifier.size(Dimens.StepNumber).clip(Shapes.Circle).background(PillionColors.Surface2), contentAlignment = Alignment.Center) {
+                    Text((i + 1).toString(), style = PillionType.label, color = PillionColors.OnSurface)
+                }
+                Text(step, style = PillionType.body, color = PillionColors.OnSurface)
+            }
+        }
+    }
+}
+

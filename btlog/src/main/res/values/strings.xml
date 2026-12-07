@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pillion BT Log</string>
+    <string name="intro">Records your bike\'s Bluetooth to a text file. Nothing leaves the phone.</string>
+
+    <string name="folder_label">Folder</string>
+    <string name="folder_none">Not chosen</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="folder_tip">Pick Documents, or make a new folder inside Download. Android doesn\'t allow Download itself.</string>
+
+    <string name="bike_label">Bike</string>
+    <string name="bike_none">None (system log only)</string>
+    <string name="find_bikes">Find bikes</string>
+    <string name="finding">Looking for 10 s…</string>
+    <string name="no_bikes">Nothing found. Is the bike on?</string>
+    <string name="bike_tip">The bike talks to one app at a time. Close other bike apps before you start.</string>
+    <string name="bike_row">%1$s\n%2$s · %3$d dBm</string>
+    <string name="unnamed">No name</string>
+
+    <string name="logcat_label">System log</string>
+    <string name="record_logcat">Record system log</string>
+    <string name="logcat_allowed">Allowed. On Start, Android asks about device logs: tap Allow one-time access.</string>
+    <string name="logcat_blocked">Not allowed yet. Run once on a computer (tap to copy):</string>
+    <string name="logcat_command">adb shell pm grant app.pillion.btlog android.permission.READ_LOGS\nadb shell dumpsys deviceidle whitelist +app.pillion.btlog</string>
+    <string name="battery_ok">Battery: not restricted.</string>
+    <string name="battery_blocked">Battery: restricted, the phone may stop the recording. The second command fixes that.</string>
+    <string name="only_bluetooth">Only Bluetooth and these apps</string>
+    <string name="apps_line">Apps: %1$s</string>
+    <string name="apps_none">none</string>
+    <string name="pick_apps">Pick apps</string>
+    <string name="done">Done</string>
+
+    <string name="start">Start</string>
+    <string name="stop">Stop and save</string>
+    <string name="recording">Recording · %1$s lines · %2$s</string>
+    <string name="saved">Saved %1$s (%2$s)</string>
+    <string name="share">Share</string>
+    <string name="note_hint">Note, e.g. pressed answer</string>
+    <string name="add_note">Add</string>
+    <string name="need_folder">Choose a folder first</string>
+    <string name="need_bluetooth">Allow Nearby devices to record the bike</string>
+    <string name="cant_open">Can\'t write in that folder. Choose another.</string>
+
+    <string name="notif_channel">Recording</string>
+    <string name="notif_title">Recording Bluetooth</string>
+    <string name="notif_text">Stop to save the file</string>
+</resources>

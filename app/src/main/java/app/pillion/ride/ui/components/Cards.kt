@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -331,20 +332,71 @@ fun StepBar(label: String, count: Int, current: Int) {
     }
 }
 
-/** "What you should see": a black console card with the test arrow, distance and optional road line. */
+/** What [ConsoleMirror] shows: the same state the BLE sender uses, so it always matches the bike. */
+sealed interface MirrorContent {
+    /** Connected, no route: logo mark + "READY" + one line. */
+    data class Ready(val word: String, val line: String) : MirrorContent
+
+    /** A turn: arrow, "350" + "m", road in caps, ETA top-right. Also the test turn ("PILLION TEST"). */
+    data class Turn(
+        @DrawableRes val icon: Int,
+        val mirrorIcon: Boolean,
+        val number: String,
+        val unit: String?,
+        val road: String?,
+        val eta: String?,
+    ) : MirrorContent
+}
+
+/**
+ * ConsoleMirror (01, 10, 16, 07/08/43): a black card shaped like the console screen. Caption above
+ * ("On your console", "On your console now", "What you should see") is a [SectionHeader] the screen adds.
+ */
 @Composable
-fun ConsolePreview(distance: String, road: String?) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.ConsolePreview).clip(Shapes.Surface).background(PillionColors.Bg)
-            .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Surface).padding(Dimens.CardPadding),
-        verticalArrangement = Arrangement.spacedBy(Dimens.InlineGap, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+fun ConsoleMirror(content: MirrorContent, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().heightIn(min = Dimens.ConsoleMirror).clip(Shapes.Surface)
+            .background(Brush.radialGradient(listOf(PillionColors.Surface2, PillionColors.Bg)))
+            .border(Dimens.Hairline, PillionColors.Surface3, Shapes.Surface)
+            .padding(Dimens.CardPadding)
+            .semantics(mergeDescendants = true) {},
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
-            PIcon(R.drawable.ic_forward, Dimens.SearchIcon)
-            Text(distance, style = PillionType.numberLarge, color = PillionColors.OnSurface)
+        when (content) {
+            is MirrorContent.Ready -> Column(
+                Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.spacedBy(Dimens.BlockGap),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.BlockGap)) {
+                    PIcon(R.drawable.ic_logo_mark, Dimens.MirrorMark)
+                    Text(content.word, style = PillionType.numberMedium, color = PillionColors.OnSurface)
+                }
+                Text(content.line, style = PillionType.bodySmall, color = PillionColors.Muted, textAlign = TextAlign.Center)
+            }
+            is MirrorContent.Turn -> {
+                if (content.eta != null) {
+                    Text(content.eta, style = PillionType.numberSmall, color = PillionColors.Muted, modifier = Modifier.align(Alignment.TopEnd))
+                }
+                Column(
+                    Modifier.align(Alignment.Center),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.ScreenPadding)) {
+                        PIcon(content.icon, Dimens.MirrorArrow, mirror = content.mirrorIcon)
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Dimens.SmallGap)) {
+                            if (content.number.isNotEmpty()) Text(content.number, style = PillionType.numberLarge, color = PillionColors.OnSurface)
+                            if (content.unit != null) {
+                                Text(content.unit, style = PillionType.number, color = PillionColors.Muted, modifier = Modifier.padding(bottom = Dimens.SmallGap))
+                            }
+                        }
+                    }
+                    if (!content.road.isNullOrBlank()) {
+                        Text(content.road.uppercase(), style = PillionType.bodySmall, color = PillionColors.OnSurface, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                }
+            }
         }
-        if (road != null) Text(road.uppercase(), style = PillionType.label, color = PillionColors.Muted)
     }
 }
 

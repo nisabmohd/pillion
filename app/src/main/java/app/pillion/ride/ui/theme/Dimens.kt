@@ -76,7 +76,7 @@ object Dimens {
     val BubbleEdge = 8.dp
     val BubbleShadow = 8.dp
     val Toast = 48.dp
-    val ToastBottom = 40.dp
+    val ToastBottom = 100.dp     // above Google Maps' ETA bar
 
     val Radar = listOf(370.dp, 300.dp, 230.dp, 160.dp)
     val RadarBox = 380.dp
@@ -87,7 +87,10 @@ object Dimens {
     val GhostLineH = 10.dp
     val StepBarH = 3.dp           // console test progress (07/08)
     val StepBarGap = 6.dp
-    val ConsolePreview = 130.dp   // "What you should see" card
+    val ConsoleMirror = 168.dp    // ConsoleMirror card (01, 10, 16, 07/08/43)
+    val MirrorArrow = 44.dp
+    val MirrorMark = 32.dp
+    val StepNumber = 28.dp        // numbered circle in the Maps hand-off card (20)
     val RoadArt = 100.dp          // first-run road illustration (11)
     val RoadArtTop = 72.dp
     val ContentMax = 600.dp

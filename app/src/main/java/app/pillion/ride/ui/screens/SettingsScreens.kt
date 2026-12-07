@@ -21,6 +21,7 @@ import app.pillion.ride.system.Links
 import app.pillion.ride.system.Perms
 import app.pillion.ride.system.SystemPages
 import app.pillion.ride.ui.components.BlockGap
+import app.pillion.ride.ui.components.FootNote
 import app.pillion.ride.ui.theme.Dimens
 import app.pillion.ride.ui.components.LogoTitle
 import app.pillion.ride.ui.components.PillionScreen
@@ -48,7 +49,7 @@ fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit,
     val bubbleOn = settings.bubble && overlay
 
     PillionScreen(topBar = { PillionTopBar(stringResource(R.string.settings), onBack = onBack) }) {
-        SectionHeader(stringResource(R.string.section_bike))
+        // 40: three plain groups, no labels (docs/DESIGN-REVIEW-ANSWERS.md, Dec 2026).
         val bike = settings.bike
         RowGroup(
             listOfNotNull(
@@ -64,7 +65,7 @@ fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit,
                 ),
             ),
         )
-        SectionHeader(stringResource(R.string.section_console))
+        BlockGap(Dimens.SectionTop)
         RowGroup(
             RowSpec(
                 stringResource(R.string.console_alerts), stringResource(R.string.console_alerts_line), TileContent.Icon(R.drawable.ic_bell),
@@ -87,18 +88,10 @@ fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit,
                 TileContent.Icon(R.drawable.ic_routing), trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Units },
             ),
         )
-        SectionHeader(stringResource(R.string.section_app))
+        BlockGap(Dimens.SectionTop)
         RowGroup(
             RowSpec(
-                stringResource(R.string.send_feedback), stringResource(R.string.send_feedback_line), TileContent.Icon(R.drawable.ic_letter),
-                trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Feedback },
-            ),
-            RowSpec(
-                stringResource(R.string.support_pillion), stringResource(R.string.support_pillion_line), TileContent.Icon(R.drawable.ic_hand_heart),
-                trailing = Trailing.Chevron, onClick = { sheet = OpenSheet.Support(weekly = false) },
-            ),
-            RowSpec(
-                stringResource(R.string.about), stringResource(R.string.version, BuildConfig.VERSION_NAME), TileContent.Icon(R.drawable.ic_info),
+                stringResource(R.string.about), stringResource(R.string.about_row_line), TileContent.Icon(R.drawable.ic_info),
                 trailing = Trailing.Chevron, onClick = onAbout,
             ),
         )
@@ -106,7 +99,7 @@ fun SettingsScreen(onBack: () -> Unit, onPair: () -> Unit, onAlerts: () -> Unit,
             SectionHeader(stringResource(R.string.section_developer))
             RowGroup(
                 RowSpec(
-                    stringResource(R.string.console_bench), stringResource(R.string.console_bench_line), TileContent.Icon(R.drawable.ic_code),
+                    stringResource(R.string.lab_title), stringResource(R.string.console_bench_line), TileContent.Icon(R.drawable.ic_code),
                     trailing = Trailing.Chevron,
                     onClick = { openLab(context) },
                 ),
@@ -128,40 +121,32 @@ fun AlertsScreen(onBack: () -> Unit) {
     fun set(next: Alerts) = scope.launch { c.settings.setAlerts(next) }
 
     PillionScreen(topBar = { PillionTopBar(stringResource(R.string.console_alerts), onBack = onBack) }) {
-        SectionHeader(stringResource(R.string.section_calls))
+        FootNote(stringResource(R.string.alerts_intro))
+        BlockGap(Dimens.InlineGap)
+        val rich = settings.flavor.isRich
+        // "Calls" sends both the caller name (type 7 / 2) and the missed-call count (type 5).
+        val calls = a.callerName || a.missedCalls
         RowGroup(
             RowSpec(
-                stringResource(R.string.alert_caller), stringResource(R.string.alert_caller_line), TileContent.Icon(R.drawable.ic_phone),
-                trailing = Trailing.Switch(a.callerName), onClick = { set(a.copy(callerName = !a.callerName)) },
+                stringResource(R.string.alert_calls), stringResource(R.string.alert_calls_line), TileContent.Icon(R.drawable.ic_phone),
+                trailing = Trailing.Switch(calls), onClick = { set(a.copy(callerName = !calls, missedCalls = !calls)) },
             ),
             RowSpec(
                 stringResource(R.string.alert_answer), stringResource(R.string.alert_answer_line), TileContent.Icon(R.drawable.ic_hand_heart),
                 trailing = Trailing.Switch(a.answerFromBike), onClick = { set(a.copy(answerFromBike = !a.answerFromBike)) },
             ),
             RowSpec(
-                stringResource(R.string.alert_missed), stringResource(R.string.alert_missed_line), TileContent.Icon(R.drawable.ic_history),
-                trailing = Trailing.Switch(a.missedCalls), onClick = { set(a.copy(missedCalls = !a.missedCalls)) },
-            ),
-        )
-        SectionHeader(stringResource(R.string.section_messages))
-        RowGroup(
-            RowSpec(
                 stringResource(R.string.alert_sms), stringResource(R.string.alert_sms_line), TileContent.Icon(R.drawable.ic_sms),
                 trailing = Trailing.Switch(a.smsCount), onClick = { set(a.copy(smsCount = !a.smsCount)) },
             ),
-        )
-        SectionHeader(stringResource(R.string.section_phone))
-        RowGroup(
             RowSpec(
-                stringResource(R.string.alert_battery), stringResource(R.string.alert_battery_line), TileContent.Icon(R.drawable.ic_bolt),
+                stringResource(R.string.alert_battery), lead = TileContent.Icon(R.drawable.ic_bolt),
                 trailing = Trailing.Switch(a.battery), onClick = { set(a.copy(battery = !a.battery)) },
             ),
-        )
-        SectionHeader(stringResource(R.string.section_music))
-        RowGroup(
             RowSpec(
                 stringResource(R.string.alert_music), stringResource(R.string.alert_music_line), TileContent.Icon(R.drawable.ic_play),
-                trailing = Trailing.Switch(a.music), onClick = { set(a.copy(music = !a.music)) },
+                trailing = Trailing.Switch(a.music && rich, enabled = rich),
+                onClick = if (rich) ({ set(a.copy(music = !a.music)) }) else null,
             ),
         )
         BlockGap()

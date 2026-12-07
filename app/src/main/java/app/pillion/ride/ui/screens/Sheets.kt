@@ -39,32 +39,47 @@ fun BikeSheet(
     flavor: Flavor,
     onDismiss: () -> Unit,
     onTestTurn: () -> Unit,
-    onReconnect: () -> Unit,
     onConsoleType: () -> Unit,
-    onSwitch: () -> Unit,
+    onRename: () -> Unit,
     onForget: () -> Unit,
     connected: Boolean = true,
 ) {
-    // docs/STATES.md: offline = no test turn, Reconnect is the primary action. Forget / Switch always work.
-    PillionSheet(
-        onDismiss,
-        header = { SheetHeader(name, status) },
-        footer = if (connected) null else ({
-            PillionButton(stringResource(R.string.reconnect), onReconnect, Modifier.fillMaxWidth(), size = ButtonSize.Sheet, icon = R.drawable.ic_refresh)
-        }),
-    ) {
+    // 30 (Dec 2026): no Reconnect (automatic, and on the offline card) and no Switch bike (Settings ›
+    // Pair another bike). Offline: the test turn is disabled, not hidden (docs/STATES.md).
+    PillionSheet(onDismiss, header = { SheetHeader(name, status) }) {
         RowGroup(
-            listOfNotNull(
-                RowSpec(stringResource(R.string.send_test_turn), lead = TileContent.Icon(R.drawable.ic_send), onClick = onTestTurn, enabled = connected),
-                RowSpec(
-                    stringResource(R.string.console_type), stringResource(flavor.labelRes),
-                    TileContent.Icon(R.drawable.ic_widget), trailing = Trailing.Chevron, onClick = onConsoleType,
-                ),
-                if (connected) RowSpec(stringResource(R.string.reconnect), lead = TileContent.Icon(R.drawable.ic_refresh), onClick = onReconnect) else null,
-                RowSpec(stringResource(R.string.switch_bike), lead = TileContent.Icon(R.drawable.ic_switch), onClick = onSwitch),
+            RowSpec(stringResource(R.string.send_test_turn), lead = TileContent.Icon(R.drawable.ic_send), onClick = onTestTurn, enabled = connected),
+            RowSpec(
+                stringResource(R.string.console_type), stringResource(flavor.labelRes),
+                TileContent.Icon(R.drawable.ic_widget), trailing = Trailing.Chevron, onClick = onConsoleType,
             ),
+            RowSpec(stringResource(R.string.rename), lead = TileContent.Icon(R.drawable.ic_pen), trailing = Trailing.Chevron, onClick = onRename),
         )
         RowGroup(RowSpec(stringResource(R.string.forget_bike), lead = TileContent.Icon(R.drawable.ic_trash), onClick = onForget, danger = true))
+    }
+}
+
+/** 39 Rename bike: one field, a hint line, Cancel | Save. The name lives only in Pillion. */
+@Composable
+fun RenameBikeSheet(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by remember { mutableStateOf(current) }
+    val canSave = name.isNotBlank()
+    val save = { if (canSave) onSave(name.trim()) }
+    PillionSheet(
+        onDismiss,
+        header = { SheetHeader(stringResource(R.string.rename_title), stringResource(R.string.rename_line)) },
+        footer = {
+            ButtonPair(
+                stringResource(R.string.cancel), onDismiss, stringResource(R.string.save), save, ButtonSize.Sheet,
+                rightStyle = if (canSave) ButtonStyle.Primary else ButtonStyle.Off,
+            )
+        },
+    ) {
+        FieldPill(
+            name, { name = it }, stringResource(R.string.rename_field), R.drawable.ic_pen,
+            clearDescription = stringResource(R.string.clear_text), onDone = save, text = true,
+        )
+        FootNote(stringResource(R.string.rename_hint))
     }
 }
 

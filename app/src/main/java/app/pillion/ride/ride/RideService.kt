@@ -62,12 +62,15 @@ class RideService : Service() {
         bubble = BubbleOverlay(this, ride, settings)
         ride.start()
         scope.launch {
-            combine(ride.connection, ride.phase, ride.nav, settings.state) { c, p, n, _ -> Triple(c, p, n) }
-                .collect { (c, p, n) ->
+            combine(ride.connection, ride.phase, ride.nav, settings.state, ride.appOpen) { c, p, n, _, open -> Snapshot(c, p, n, open) }
+                .collect { (c, p, n, open) ->
                     notificationManager().notify(NOTIFICATION_ID, build(n, c, p))
-                    bubble.update(c, p, n)
-                    scheduleIdleStop(c, p)
+                    bubble.update(c, p, n, open)
                 }
+        }
+        scope.launch {
+            combine(ride.connection, ride.phase, ride.appOpen) { c, p, open -> Triple(c, p, open) }
+                .collect { (c, p, open) -> scheduleIdleStop(c, p, open) }
         }
         scope.launch { ride.toasts.collect(bubble::toast) }
     }
@@ -87,12 +90,21 @@ class RideService : Service() {
         super.onDestroy()
     }
 
-    /** No bike nearby and no ride for [IDLE_STOP_MS]: stop scanning and drop the notification. */
-    private fun scheduleIdleStop(connection: Ride.Connection, phase: Ride.Phase) {
+    /**
+     * Run only while it's needed (BUGS.md B4): during a ride (waiting, live, lost bike, done), or while
+     * Pillion is open. Not riding and Pillion closed: let go of the bike and stop after
+     * [CLOSED_STOP_MS]. Google Maps starting a route wakes the service again (PillionListener).
+     */
+    private fun scheduleIdleStop(connection: Ride.Connection, phase: Ride.Phase, appOpen: Boolean) {
         idleJob?.cancel()
-        if (connection == Ride.Connection.Connected || phase !is Ride.Phase.Idle) return
+        if (phase !is Ride.Phase.Idle) return
+        val wait = when {
+            connection == Ride.Connection.NoBike -> 0L
+            appOpen -> if (connection == Ride.Connection.Connected) return else IDLE_STOP_MS
+            else -> CLOSED_STOP_MS
+        }
         idleJob = scope.launch {
-            delay(if (connection == Ride.Connection.NoBike) 0 else IDLE_STOP_MS)
+            delay(wait)
             stopSelf()
         }
     }
@@ -158,12 +170,15 @@ class RideService : Service() {
 
     private fun notificationManager() = getSystemService(NotificationManager::class.java)
 
+    private data class Snapshot(val connection: Ride.Connection, val phase: Ride.Phase, val nav: NavState?, val appOpen: Boolean)
+
     companion object {
         const val ACTION_STOP_RIDE = "app.pillion.ride.STOP_RIDE"
         const val ACTION_RECONNECT = "app.pillion.ride.RECONNECT"
         private const val CHANNEL = "ride"
         private const val NOTIFICATION_ID = 1
         private const val IDLE_STOP_MS = 10 * 60_000L
+        private const val CLOSED_STOP_MS = 60_000L
 
         /** Start (or poke) the service. Needs a saved bike and Bluetooth permission. */
         fun start(context: Context) {

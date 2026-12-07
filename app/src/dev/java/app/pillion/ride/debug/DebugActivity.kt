@@ -32,6 +32,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import app.pillion.ride.ui.screens.ConsoleTestScreen
+import app.pillion.ride.ui.components.Tag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,13 +86,11 @@ class DebugActivity : ComponentActivity() {
 
     private val vm: DebugViewModel by viewModels()
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.connect() }
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Pillion lets go of the bike while the lab has it.
-        container.ride.stop()
         permissions.launch(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -91,7 +98,49 @@ class DebugActivity : ComponentActivity() {
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
             },
         )
-        setContent { PillionTheme { ConsoleLab(vm, onBack = ::finish, actions = labActions()) } }
+        setContent {
+            PillionTheme {
+                // 43 Test my bike: the onboarding test on Pillion's own link. 44 Advanced: the raw
+                // controls on the lab's own link; only then does Pillion let go of the bike (B2).
+                var advanced by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(advanced) {
+                    if (advanced) {
+                        container.ride.heldByLab.value = true
+                        delay(HANDOVER_MS) // let Pillion's link close before the lab dials
+                        vm.connect()
+                    } else {
+                        vm.disconnect()
+                        container.ride.heldByLab.value = false
+                    }
+                }
+                if (advanced) {
+                    BackHandler { advanced = false }
+                    ConsoleLab(vm, onBack = { advanced = false }, actions = labActions())
+                } else {
+                    ConsoleTestScreen(
+                        onBack = ::finish, onDone = ::finish, onFeedback = ::finish,
+                        title = stringResource(R.string.lab_title), firstLine = stringResource(R.string.lab_line),
+                        topAction = {
+                            PillionButton(
+                                stringResource(R.string.advanced), { advanced = true },
+                                style = ButtonStyle.Tonal, size = ButtonSize.Small, icon = R.drawable.ic_code,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.ride.screenStarted()
+        app.pillion.ride.ride.RideService.start(this) // the test runs on Pillion's link
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.ride.screenStopped()
     }
 
     private fun labActions() = LabActions(
@@ -121,13 +170,12 @@ class DebugActivity : ComponentActivity() {
         super.onDestroy()
         if (isFinishing) {
             vm.disconnect()
-            if (container.settings.state.value.bike != null) {
-                container.ride.start()
-                app.pillion.ride.ride.RideService.start(this)
-            }
+            container.ride.heldByLab.value = false
         }
     }
 }
+
+private const val HANDOVER_MS = 600L
 
 class LabActions(val copy: () -> Unit, val share: (DebugViewModel.LogFile) -> Unit, val openFolder: () -> Unit)
 
@@ -164,7 +212,7 @@ private fun ConsoleLab(vm: DebugViewModel, onBack: () -> Unit, actions: LabActio
     val ready = state is ConsoleLink.State.Ready
     val rich = flavor.isRich
 
-    PillionScreen(topBar = { PillionTopBar(title = "Console lab", onBack = onBack) }) {
+    PillionScreen(topBar = { PillionTopBar(title = stringResource(R.string.advanced), onBack = onBack, trailing = { Tag("DEBUG") }) }) {
         FootNote("Send any frame, see what comes back. Debug builds only.")
         if (!ready && vm.bikeName != null && state !is ConsoleLink.State.Connecting && state !is ConsoleLink.State.Handshaking) {
             Banner(R.drawable.ic_bluetooth, "Bike disconnected", "Turn the key on", "Reconnect") { vm.connect() }

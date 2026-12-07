@@ -19,7 +19,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        container.ride.screenStarted()
         RideService.start(this) // the app is in front, so Android always allows this
+    }
+
+    override fun onStop() {
+        super.onStop()
+        container.ride.screenStopped()
     }
 
     override fun onResume() {

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pillion.console.protocol.Flavor
+import app.pillion.ride.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +31,15 @@ data class Place(val kind: PlaceKind, val query: String, val label: String = "",
 }
 
 @Serializable
-data class Bike(val address: String, val name: String)
+data class Bike(val address: String, val name: String) {
+    companion object {
+        /**
+         * Consoles advertise a code, not a name (the Xpulse 210 says `MDL0100000028139`). Show
+         * "Your bike" for those (BUGS.md B11). Letters then 8+ digits, no spaces.
+         */
+        fun isConsoleCode(name: String): Boolean = Regex("^[A-Za-z]{0,4}\\d{8,}$").matches(name.trim())
+    }
+}
 
 enum class Units { KM, MI }
 
@@ -80,7 +89,8 @@ class Settings(private val context: Context, scope: CoroutineScope) {
     private fun read(p: Preferences) = AppSettings(
         loaded = true,
         onboarded = p[ONBOARDED] ?: false,
-        bike = p[BIKE]?.let { runCatching { json.decodeFromString<Bike>(it) }.getOrNull() },
+        bike = p[BIKE]?.let { runCatching { json.decodeFromString<Bike>(it) }.getOrNull() }
+            ?.let { if (Bike.isConsoleCode(it.name)) it.copy(name = context.getString(R.string.your_bike)) else it },
         flavor = p[FLAVOR]?.let { runCatching { Flavor.valueOf(it) }.getOrNull() } ?: Flavor.MUSIC,
         alerts = Alerts(
             callerName = p[A_CALLER] ?: true,
@@ -100,6 +110,9 @@ class Settings(private val context: Context, scope: CoroutineScope) {
     )
 
     suspend fun setOnboarded() = context.store.edit { it[ONBOARDED] = true }
+
+    /** Dev smoke test only: back to the Welcome screen. */
+    suspend fun resetOnboarded() = context.store.edit { it[ONBOARDED] = false }
 
     suspend fun setBike(bike: Bike?) = context.store.edit {
         // Console type is per bike: a new bike starts again from Full until its test says otherwise.
