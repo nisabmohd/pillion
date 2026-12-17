@@ -18,8 +18,10 @@ internal object MapsSpanish {
 
     /** True when [text] is a Spanish notification. English words win, so "Turn right onto Salida Sur" stays English. */
     fun matches(text: String): Boolean {
-        val t = fold(text)
-        return SPANISH.containsMatchIn(t) && !ENGLISH.containsMatchIn(t)
+        if (!SPANISH.containsMatchIn(fold(text))) return false
+        // Without its accent "continúe" reads as the English "continue", so take it out first.
+        val rest = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace(CONTINUE_FORMAL, "")
+        return !ENGLISH.containsMatchIn(fold(rest))
     }
 
     /** First match wins. [text] is one step, without the "luego …" preview. */
@@ -50,8 +52,8 @@ internal object MapsSpanish {
         return 0
     }
 
-    fun road(step: String): String? =
-        (ROAD_AFTER.find(step) ?: ROAD_MERGE.find(step))?.groupValues?.get(1)?.trim()?.trimEnd('.', ',')?.ifEmpty { null }
+    fun road(step: String): String? = Normalizer.normalize(step, Normalizer.Form.NFC).let { ROAD_AFTER.find(it) ?: ROAD_MERGE.find(it) }
+        ?.groupValues?.get(1)?.trim()?.trimEnd('.', ',')?.ifEmpty { null }
 
     fun hasTurnWords(text: String): Boolean = TURN_WORDS.containsMatchIn(fold(text))
 
@@ -77,6 +79,8 @@ internal object MapsSpanish {
         "\\b(turn|keep|head|continue|merge|take|make|slight|sharp|rerouting|recalculating|arrive|arriving|arrived|eta|" +
             "roundabout|onto|toward|towards|destination)\\b",
     )
+
+    private const val CONTINUE_FORMAL = "continúe"
 
     private val LANES = Regex("^.*\\bcarril(?:es)?\\b.*?\\bpara\\b")
     private val SIDE = Regex("\\b(izquierda|derecha)\\b")

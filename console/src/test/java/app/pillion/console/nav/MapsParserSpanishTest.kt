@@ -103,6 +103,25 @@ class MapsParserSpanishTest {
         assertEquals("Medellín", parse("2 km · Toma la salida 12B hacia Medellín")!!.road)
     }
 
+    @Test fun `formal continue is Spanish, not the English word`() {
+        val s = parse("400 m · Continúe por Av. Boyacá", null, "Llegada: 6:26 p. m.")!!
+        assertEquals(Maneuver.STRAIGHT, s.maneuver)
+        assertEquals("Av. Boyacá", s.road)
+        // Accent written as a separate mark.
+        assertEquals("Av. 68", parse("400 m · Continu\u0301e por Av. 68")!!.road)
+        // The word in the preview must not hide the turn.
+        val turn = parse("200 m · Gire a la derecha en Cl. 80, luego continúe por Cra. 30")!!
+        assertEquals(Maneuver.RIGHT, turn.maneuver)
+        assertEquals("Cl. 80", turn.road)
+        assertEquals(Maneuver.LEFT, m("Continúe a la izquierda"))
+    }
+
+    @Test fun `English continue stays English`() {
+        val s = parse("400 m · Continue onto Salida Sur", null, "Arrive 6:26 pm")!!
+        assertEquals(Maneuver.STRAIGHT, s.maneuver)
+        assertEquals("Salida Sur", s.road)
+    }
+
     @Test fun `then preview is ignored`() {
         val s = parse("500 m · Gira a la izquierda en Cl. 72, luego gira a la derecha")!!
         assertEquals(Maneuver.LEFT, s.maneuver)
