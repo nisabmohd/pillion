@@ -126,9 +126,10 @@ class ConsoleLink(context: Context) {
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = post {
             if (g != gatt) return@post
+            logServices(g)
             val found = ConsoleGatt.ALL.firstNotNullOfOrNull { l -> g.getService(l.service)?.let { l to it } }
             if (status != BluetoothGatt.GATT_SUCCESS || found == null) {
-                log("discovery: status=$status services=${g.services.map { it.uuid }}")
+                log("discovery: status=$status, no known console service")
                 fail("No console service on this device")
                 return@post
             }
@@ -276,6 +277,11 @@ class ConsoleLink(context: Context) {
 
     private fun post(block: () -> Unit) {
         handler.post(block)
+    }
+
+    /** Everything the console offers, one line per service: what a console nobody has tested needs (Xpulse 200 4V). */
+    private fun logServices(g: BluetoothGatt) = g.services.forEach { s ->
+        log("service ${s.uuid}: " + s.characteristics.joinToString { "${it.uuid} props=0x%02X".format(it.properties) })
     }
 
     private fun log(line: String) {

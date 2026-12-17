@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dev build only: console bench. Spanish (Latin America). -->
+<resources>
+    <string name="debug_label">Laboratorio del tablero</string>
+    <string name="debug_title">Banco de pruebas</string>
+    <string name="debug_scan">Buscar</string>
+    <string name="debug_stop_scan">Detener búsqueda</string>
+    <string name="debug_all_devices">Todos los dispositivos</string>
+    <string name="debug_disconnect">Desconectar</string>
+    <string name="debug_no_name">(sin nombre)</string>
+    <string name="debug_repeat_nav">Reenviar giro cada 800 ms</string>
+    <string name="debug_right_350">Derecha 350 m</string>
+    <string name="debug_right_80">Derecha 80 m</string>
+    <string name="debug_roundabout">Glorieta, salida 2</string>
+    <string name="debug_uturn">Giro en U</string>
+    <string name="debug_rerouting">Recalculando</string>
+    <string name="debug_arrived">Llegaste</string>
+    <string name="debug_cancelled">Cancelado</string>
+    <string name="debug_stop_nav">Detener navegación</string>
+    <string name="debug_call">Llamada de prueba</string>
+    <string name="debug_call_stop">Terminar llamada</string>
+    <string name="debug_missed">2 llamadas perdidas</string>
+    <string name="debug_sms">3 SMS</string>
+    <string name="debug_battery">Batería 45 %</string>
+    <string name="debug_fake_bike">Moto simulada (revisar pantallas)</string>
+    <string name="debug_fake_ride">Viaje simulado (revisar burbuja)</string>
+    <string name="debug_fake_arrive">Llegada simulada</string>
+</resources>

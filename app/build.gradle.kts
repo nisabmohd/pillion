@@ -56,13 +56,13 @@ android {
         }
         create("dev") {
             dimension = "edition"
-            versionNameSuffix = "-dev"
+            versionNameSuffix = "-dev-xpulse200"
             buildConfigField("boolean", "DEV", "true")
         }
     }
 
     androidResources {
-        localeFilters += listOf("en")
+        localeFilters += listOf("en", "es")
     }
 
     packaging {

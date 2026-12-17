@@ -6,6 +6,10 @@ Google Maps turn-by-turn and calls on your Hero motorcycle's console. Free, open
 > Hero bikes with a Bluetooth console may work. Provided as is, without warranty. Keep your eyes on
 > the road.
 
+> **Modified version, 2026-12-15.** Based on [nisabmohd/pillion](https://github.com/nisabmohd/pillion) at `5e7bc6b`,
+> for testing on a Hero Xpulse 200 4V. Changes: Spanish UI, Google Maps turns in Spanish, a diagnostic log
+> (dev build only), and pairing lists every nearby device when no console is recognised. Same licence, GPL-3.0.
+
 ## How it works
 1. Start a route in Google Maps (or from Pillion's Home / Work / Recent).
 2. Pillion reads Google Maps' turn notification and sends each turn to your bike over Bluetooth.

@@ -23,6 +23,7 @@ import app.pillion.ride.container
 import app.pillion.ride.data.Bike
 import app.pillion.ride.ride.RideService
 import app.pillion.ride.system.Links
+import app.pillion.ride.system.RideLog
 import app.pillion.ride.system.SystemPages
 import app.pillion.ride.ui.components.BlockGap
 import app.pillion.ride.ui.components.ButtonPair
@@ -72,7 +73,14 @@ class PairModel(app: Application) : AndroidViewModel(app) {
                     found.value = list.filter { !all || !it.name.isNullOrBlank() }
                 }
             }
-            if (result == null) stage.value = if (found.value.isEmpty()) Stage.NotFound else Stage.Pick
+            if (result != null) return@launch
+            RideLog.line(getApplication(), "scan", "all=$all " + found.value.joinToString { "${it.name} ${it.rssi} dBm console=${it.isConsole}" })
+            when {
+                found.value.isNotEmpty() -> stage.value = Stage.Pick
+                // The Xpulse 210 and Xtreme 125R don't advertise the console service: list everything with a name.
+                !all -> search(all = true)
+                else -> stage.value = Stage.NotFound
+            }
         }
     }
 

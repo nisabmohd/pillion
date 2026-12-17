@@ -3,6 +3,7 @@ package app.pillion.ride.nav
 import android.content.Context
 import app.pillion.console.nav.NavState
 import app.pillion.ride.BuildConfig
+import app.pillion.ride.system.RideLog
 import java.io.File
 import java.time.LocalTime
 
@@ -21,6 +22,7 @@ object MapsLog {
         val texts = fields.joinToString(" | ") { it.orEmpty().replace('\n', ' ') }
         if (texts == last) return
         last = texts
+        RideLog.line(context, "maps", "$texts  =>  $parsed")
         val dir = context.getExternalFilesDir(null) ?: return
         val file = File(dir, "maps-log.txt")
         if (file.length() > MAX_BYTES) file.delete()

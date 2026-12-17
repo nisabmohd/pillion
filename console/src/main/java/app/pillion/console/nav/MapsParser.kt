@@ -6,7 +6,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Google Maps' navigation notification text → [NavState] (docs/NAV_PARSING.md). English only.
+ * Google Maps' navigation notification text → [NavState] (docs/NAV_PARSING.md). English here, Spanish
+ * words in [MapsSpanish].
  *
  * Maps moves its text between title, text, sub text and big text from version to version, so
  * this doesn't trust any one field. It looks at every field:
@@ -21,40 +22,44 @@ object MapsParser {
 
     /** Returns null when the text doesn't look like a turn (e.g. "Google Maps is running"). */
     fun parse(fields: List<String?>): NavState? {
-        val all = fields.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+        val all = fields.mapNotNull { it?.replace(ODD_SPACES, " ")?.trim()?.takeIf(String::isNotEmpty) }.distinct()
         if (all.isEmpty()) return null
         val joined = all.joinToString(" · ").lowercase(Locale.ROOT)
+        val es = MapsSpanish.matches(joined)
+        val then = if (es) MapsSpanish.THEN else THEN
 
-        if (REROUTING.containsMatchIn(joined)) return NavState(Maneuver.REROUTING, instruction = all.first())
+        if (if (es) MapsSpanish.isRerouting(joined) else REROUTING.containsMatchIn(joined)) return NavState(Maneuver.REROUTING, instruction = all.first())
 
-        val summary = all.firstOrNull { CLOCK.containsMatchIn(it) && !hasTurnWords(it) }
+        val summary = all.firstOrNull { CLOCK.containsMatchIn(it) && !(if (es) MapsSpanish.hasTurnWords(it) else hasTurnWords(it)) }
         val steps = all.filter { it != summary }
         val eta = summary?.let(::clock)
         val remainingM = summary?.let { distances(it).firstOrNull() }
         val remainingMin = summary?.let(::minutes)
 
         // The step text without the "then …" preview of the step after it.
-        val step = steps.joinToString(" · ") { it.split(THEN, limit = 2).first() }
+        val step = steps.joinToString(" · ") { it.split(then, limit = 2).first() }
         val stepLower = step.lowercase(Locale.ROOT)
 
         val distance = distances(step).firstOrNull()
         // "You have arrived" ends the trip; "Destination will be on the right · 200 m" is still a turn.
-        if (ARRIVED.containsMatchIn(stepLower) && (distance == null || distance < ARRIVED_WITHIN_M)) {
+        val arrived = if (es) MapsSpanish.isArrived(step) else ARRIVED.containsMatchIn(stepLower)
+        if (arrived && (distance == null || distance < ARRIVED_WITHIN_M)) {
             return NavState(Maneuver.ARRIVED, eta = eta, remainingM = 0, instruction = steps.firstOrNull().orEmpty())
         }
-        val (maneuver, exit) = maneuver(stepLower)
-        if (distance == null && maneuver == Maneuver.STRAIGHT && !CONTINUE.containsMatchIn(stepLower)) {
+        val (maneuver, exit) = if (es) MapsSpanish.maneuver(step) else maneuver(stepLower)
+        val goesOn = if (es) MapsSpanish.isContinue(step) else CONTINUE.containsMatchIn(stepLower)
+        if (distance == null && maneuver == Maneuver.STRAIGHT && !goesOn) {
             return null // no distance and no turn words: not a navigation notification
         }
         return NavState(
             maneuver = maneuver,
             distanceM = distance ?: 0,
-            road = road(steps),
+            road = if (es) steps.firstNotNullOfOrNull { MapsSpanish.road(it.split(then, limit = 2).first()) } ?: nameOnly(steps, es) else road(steps),
             eta = eta,
             remainingM = remainingM,
             remainingMin = remainingMin,
             roundaboutExit = exit,
-            instruction = instructionLine(steps),
+            instruction = instructionLine(steps, then),
         )
     }
 
@@ -62,6 +67,7 @@ object MapsParser {
 
     /** First match wins, in the order of docs/NAV_PARSING.md. */
     fun maneuver(text: String): Pair<Maneuver, Int> {
+        if (MapsSpanish.matches(text)) return MapsSpanish.maneuver(text)
         val t = text.lowercase(Locale.ROOT)
         fun has(vararg words: String) = words.any { t.contains(it) }
         val left = Regex("\\bleft\\b").containsMatchIn(t)
@@ -107,12 +113,12 @@ object MapsParser {
         metres.roundToInt()
     }.toList()
 
-    /** "14:32", "2:32 PM", "2:32 pm" → time. */
+    /** "14:32", "2:32 PM", "2:32 pm", "2:32 p. m." → time. */
     fun clock(text: String): LocalTime? {
         val m = CLOCK.find(text) ?: return null
         var h = m.groupValues[1].toInt()
         val min = m.groupValues[2].toInt()
-        when (m.groupValues[3].lowercase(Locale.ROOT).replace(".", "")) {
+        when (m.groupValues[3].lowercase(Locale.ROOT).filter(Char::isLetter)) {
             "pm" -> if (h < 12) h += 12
             "am" -> if (h == 12) h = 0
         }
@@ -122,8 +128,8 @@ object MapsParser {
     /** "54 min", "1 hr 20 min", "1 h 5 min" → minutes. */
     fun minutes(text: String): Int? {
         val t = text.lowercase(Locale.ROOT)
-        val h = Regex("(\\d+)\\s*(h|hr|hrs|hour|hours)\\b").find(t)?.groupValues?.get(1)?.toInt()
-        val m = Regex("(\\d+)\\s*(min|mins|minute|minutes)\\b").find(t)?.groupValues?.get(1)?.toInt()
+        val h = Regex("(\\d+)\\s*(h|hr|hrs|hour|hours|hora|horas)\\b").find(t)?.groupValues?.get(1)?.toInt()
+        val m = Regex("(\\d+)\\s*(min|mins|minute|minutes|minuto|minutos)\\b").find(t)?.groupValues?.get(1)?.toInt()
         if (h == null && m == null) return null
         return (h ?: 0) * 60 + (m ?: 0)
     }
@@ -135,14 +141,17 @@ object MapsParser {
             val first = s.split(THEN, limit = 2).first()
             ROAD_AFTER.find(first)?.let { return it.groupValues[2].trim().trimEnd('.', ',').ifEmpty { null } }
         }
-        // A field that's only a name (no distance, no turn words): Maps often puts the road there.
-        return steps.firstOrNull { s ->
-            distances(s).isEmpty() && !looksLikeInstruction(s) && !CLOCK.containsMatchIn(s) && s.length <= 60
-        }
+        return nameOnly(steps, es = false)
     }
 
-    private fun instructionLine(steps: List<String>): String =
-        steps.joinToString(" · ") { it.split(THEN, limit = 2).first().trim().trimEnd('·', ' ') }
+    /** A field that's only a name (no distance, no turn words): Maps often puts the road there. */
+    private fun nameOnly(steps: List<String>, es: Boolean): String? = steps.firstOrNull { s ->
+        val instruction = if (es) MapsSpanish.hasTurnWords(s) else looksLikeInstruction(s)
+        distances(s).isEmpty() && !instruction && !CLOCK.containsMatchIn(s) && s.length <= 60
+    }
+
+    private fun instructionLine(steps: List<String>, then: Regex): String =
+        steps.joinToString(" · ") { it.split(then, limit = 2).first().trim().trimEnd('·', ' ') }
             .take(80)
 
     private fun hasTurnWords(s: String): Boolean {
@@ -156,7 +165,9 @@ object MapsParser {
     }
 
     private val DISTANCE = Regex("(\\d+(?:[.,]\\d+)?)\\s*(km|mi|ft|yd|m)\\b", RegexOption.IGNORE_CASE)
-    private val CLOCK = Regex("\\b(\\d{1,2})[:.](\\d{2})\\s*([ap]\\.?m\\.?)?(?![\\d])", RegexOption.IGNORE_CASE)
+    private val CLOCK = Regex("\\b(\\d{1,2})[:.](\\d{2})\\s*([ap]\\.?\\s?m\\.?)?(?![\\d])", RegexOption.IGNORE_CASE)
+    /** No-break and thin spaces, as Android writes "2:32 p. m." and "350 m". */
+    private val ODD_SPACES = Regex("[\\u00A0\\u202F\\u2009]")
     private val THEN = Regex("\\bthen\\b", RegexOption.IGNORE_CASE)
     private val REROUTING = Regex("\\b(rerouting|recalculating|finding a new route)\\b")
     private val ARRIVED = Regex("\\b(you have arrived|you've arrived|arrived|arrive at|arriving|your destination|destination will be|destination is)\\b")
